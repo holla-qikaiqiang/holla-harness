@@ -1,6 +1,9 @@
 # 项目初始化
 
-示例用 holla 代指 pnpm exec holla、npm exec -- holla 或 yarn holla。请从 Git 根目录运行。
+示例用 holla 代指 ~/.holla-harness/bin/holla。v1.0 项目可继续使用本地 CLI。请从 Git 根目录运行。
+
+- 个人模式执行 holla init --local。通过 context --local --json 的 root 获取真实配置路径，所有指南中的 .harness/ 均指该目录。不写仓库的 AGENTS.md、CLAUDE.md、配置、任务或报告。显式 start 仍按需创建 Git 分支，verify 会执行原项目脚本。移动仓库路径后需要重新初始化。
+- 团队模式执行 holla init --shared 或 holla init。个人与团队配置独立，不自动迁移。两者共存时非 init 命令默认读取团队配置，可传 --local 切回个人模式。
 
 - holla init --dry-run 预览应用、分支、脚本、已有规则提示和文件列表。多工作区预览默认选择第一个应用，可以明确传 --app sites/example.com 或 --app .。
 - holla init 交互确认。自动化可用 holla init --yes --app . --base main --test beta。按需传 --no-claude、--no-figma 或 --no-playwright。--json 禁用交互。已有分支或交付规则时先手动核对，非交互再加 --accept-conflicts。

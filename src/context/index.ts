@@ -1,3 +1,4 @@
+import { scope } from '../config/scope.js'
 import { existsSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { config, local } from '../config/index.js'
@@ -9,12 +10,13 @@ export function context() {
   const c = config()
   const { config: _, ...facts } = detect(c.project.app)
   return {
+    ...scope(),
     config: c,
     facts,
     branch: branch(),
     skills: list(),
-    context: readdirSync(local('.harness/context')).map(
-      (x) => '.harness/context/' + x,
+    context: readdirSync(local('.harness/context')).map((x) =>
+      local('.harness/context/' + x),
     ),
   }
 }
@@ -44,6 +46,7 @@ export function doctor() {
     timeout: 10000,
   }).stdout?.trim()
   return {
+    ...scope(),
     ok: !!manager && !!branch() && !missing.length,
     node: process.version,
     manager,

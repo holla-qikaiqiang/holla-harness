@@ -1,3 +1,4 @@
+import { personal, scope } from '../config/scope.js'
 import { existsSync, readdirSync, renameSync } from 'node:fs'
 import { stringify } from 'yaml'
 import * as prompt from '@clack/prompts'
@@ -7,7 +8,7 @@ import {
   local,
   read,
   save,
-  cliPrefix,
+  invocation,
   protectedRefs,
   template,
   schema,
@@ -55,7 +56,7 @@ function selected<T>(value: T): Exclude<T, symbol> {
 export async function init(opts: Flags, sync = false, interactive = false) {
   if (optionalGit('rev-parse', '--show-prefix'))
     throw Error('请在 Git 根目录初始化')
-  const previous = existsSync(configFile) ? config() : null
+  const previous = existsSync(local(configFile)) ? config() : null
   if (sync && !previous) throw Error('请先运行 holla init')
   if (previous && opts.app && opts.app !== previous.project.app)
     throw Error('已有配置，切换应用前请先更新 config.yaml')
@@ -79,7 +80,9 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     if (opts.test) c.git.environments.test = opts.test
     if (ask) {
       prompt.log.info(stringify(detected))
-      for (const key of ['figma', 'playwright', 'claude'] as const)
+      for (const key of personal
+        ? (['figma', 'playwright'] as const)
+        : (['figma', 'playwright', 'claude'] as const))
         c.features[key] = selected(
           await prompt.confirm({
             message: '启用 ' + key + '？',
@@ -129,9 +132,10 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     c.git.protectedBranches = protectedRefs(c)
     schema.parse(c)
   }
+  if (personal) c.features.claude = false
   const data = {
     ...c,
-    cli: cliPrefix[c.project.manager],
+    cli: invocation(c),
     protected: protectedRefs(c).join('、'),
     test: c.git.environments.test ?? '未指定',
     ...Object.fromEntries(
@@ -153,7 +157,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     if (names[0] && names[0] !== name) renames.set(names[0], name)
     return read(local(names[0] ?? name))
   }
-  const agents = original('AGENTS.md')
+  const agents = personal ? '' : original('AGENTS.md')
   const claude = c.features.claude ? original('CLAUDE.md') : ''
   const warnings = (agents + '\n' + claude)
     .replace(
@@ -164,22 +168,24 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     .filter((line) => /分支|基线|branch|push|commit|提交|合并|发布/i.test(line))
     .map(() => '请核对原有分支或交付规则')
   if (!previous) put(configFile, stringify(c))
-  put('AGENTS.md', managed(agents, template('agents/guide.md', data)))
-  if (
-    c.features.claude &&
-    (!/^@AGENTS\.md\s*$/m.test(claude) ||
-      claude.includes('<!-- holla-harness:start -->'))
-  )
-    put('CLAUDE.md', managed(claude, '@AGENTS.md'))
-  const ignore = '.harness/.gitignore'
-  put(
-    ignore,
-    managed(
-      read(local(ignore)),
-      '/local/\n/reports/\n**/.env*\n**/*.png\n**/*.jpg\n**/*.webp\n**/*.har\n**/raw/',
-      true,
-    ),
-  )
+  if (!personal) {
+    put('AGENTS.md', managed(agents, template('agents/guide.md', data)))
+    if (
+      c.features.claude &&
+      (!/^@AGENTS\.md\s*$/m.test(claude) ||
+        claude.includes('<!-- holla-harness:start -->'))
+    )
+      put('CLAUDE.md', managed(claude, '@AGENTS.md'))
+    const ignore = '.harness/.gitignore'
+    put(
+      ignore,
+      managed(
+        read(local(ignore)),
+        '/local/\n/reports/\n**/.env*\n**/*.png\n**/*.jpg\n**/*.webp\n**/*.har\n**/raw/',
+        true,
+      ),
+    )
+  }
   for (const key of [
     'architecture',
     'conventions',
@@ -193,13 +199,14 @@ export async function init(opts: Flags, sync = false, interactive = false) {
       managed(read(local(file)), template('context/' + key + '.md', data)),
     )
   }
-  if (!existsSync('.harness/tasks')) put('.harness/tasks/.gitkeep', '\n')
+  if (!existsSync(local('.harness/tasks'))) put('.harness/tasks/.gitkeep', '\n')
   const result = {
+    ...scope(),
     dryRun: !!opts.dryRun,
     apps: choices,
     detected,
     config: c,
-    changes: [...writes.keys()],
+    changes: [...writes.keys()].map((p) => (personal ? local(p) : p)),
     renames: Object.fromEntries(renames),
     warnings: [...new Set(warnings)],
   }

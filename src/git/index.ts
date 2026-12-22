@@ -1,3 +1,4 @@
+import { personal } from '../config/scope.js'
 import {
   configFile,
   config,
@@ -38,6 +39,7 @@ export function switchTask(id: string, opts: Options, previous?: string) {
     throw Error('不能使用保护分支或非法名称 ' + name)
   git('check-ref-format', '--branch', name)
   function ensureTarget(ref: string) {
+    if (personal) return
     if (!optionalGit('rev-parse', '--verify', ref + ':' + configFile))
       throw Error(
         '目标分支尚未接入 Harness，请先将初始化配置合入基线或显式使用已初始化的本地分支',

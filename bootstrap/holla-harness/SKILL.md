@@ -1,10 +1,18 @@
 ---
 name: holla-harness
-description: 用户明确要求在前端项目安装、初始化或检查 Holla Harness 时使用。普通开发任务遵循目标项目已有的 AGENTS.md。
+description: 用户指定 Holla Harness 时，为前端项目初始化个人或共享配置，按项目约定处理需求、分支、Mock 和验收，或检查、升级、卸载用户级工具。
 ---
 
-确认目标业务仓库与操作范围。已接入的项目优先复用项目锁定版本。只要求检查时，运行已安装的本地 holla doctor --json 和 holla skill list，不改动依赖和配置。
+用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.1.0/INSTALL.md 。
 
-首次安装时读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.0.0/INSTALL.md 并按对应包管理器步骤执行。链接不可用时，从 https://github.com/holla-qikaiqiang/holla-harness.git 的 v1.0.0 标签读取 INSTALL.md。无法核实来源时报告阻塞。
+## 初始化
 
-在目标仓库预览变化，确认多应用选择和已有 Git 规则，保留手写指引。输出版本、变更文件、诊断结果和需人工确认项。结束于本地，不自动提交、推送、发布或设置全局凭据。
+从目标 Git 根目录操作。已有项目指引和项目锁定的 CLI 优先。个人试用、零侵入或未指定共享时选 `init --local`。明确要团队共享或生成 AGENTS.md 才选 `init --shared`。先加 --dry-run --json 预览，核对工作区应用、基线、分支规则与项目脚本。仅在候选项无法确定时提问。明确应用后使用 --app 和 --yes。已有指引冲突先核对，不覆盖人工规则。
+
+个人模式的后续命令都加 --local。在 `holla context --json` 返回的 root 下寻找 context、tasks、local 和 reports。下游指南中的 .harness/ 一律替换为该 root，个人模式不得在仓库中生成 Harness 资料。按需将已核实的组件、路由、API 约定补充到 context 文件的托管区块外。只要求安装或初始化时到此停止。
+
+## 开发与验收
+
+只读问答不切换分支。明确开发任务先运行 doctor 和 status，读取项目指引及 `holla skill show git`。根据开发请求执行 start，使用返回的任务目录。按需调用 skill show，选择 requirement、figma、frontend、bugfix、review、mock 或 acceptance。缺少授权资料时说明限制并使用已提供的脱敏材料。
+
+仅执行可信的项目脚本与用例。完成后 verify 和 finish，报告实际工作区、代码变更、截图、失败和剩余风险。Mock 与真实验证分开。不要自动提交、推送或发布。

@@ -1,3 +1,4 @@
+import { personal, scope } from '../config/scope.js'
 import { createHash } from 'node:crypto'
 import {
   existsSync,
@@ -33,7 +34,7 @@ export const output = (id: string) => '.harness/reports/' + idSchema.parse(id)
 const state = '.harness/local/branches'
 function entries() {
   if (!existsSync(local(state))) return []
-  return readdirSync(state)
+  return readdirSync(local(state))
     .filter((x) => x.endsWith('.json'))
     .map((x) => task.parse(JSON.parse(read(local(state + '/' + x)))))
 }
@@ -82,7 +83,11 @@ export function start(id: string, opts: Options) {
     if (!existsSync(local(p))) save(p, template('task/' + file, info))
   }
   save(state + '/' + id + '.json', JSON.stringify(info))
-  return { task: info, mode: result.mode, path: dir(id) }
+  return {
+    task: info,
+    mode: result.mode,
+    path: personal ? local(dir(id)) : dir(id),
+  }
 }
 export function status() {
   const c = config(),
@@ -91,6 +96,7 @@ export function status() {
   const path = t ? output(t.id) + '/result.json' : ''
   const last = path && read(local(path))
   return {
+    ...scope(),
     branch: name,
     task: t ?? null,
     changes: changed().split('\n').filter(Boolean),
@@ -124,6 +130,18 @@ export function snapshot() {
     hash.update(JSON.stringify([file, stat?.mode, stat?.size]))
     if (stat?.isFile()) hash.update(readFileSync(file))
     if (stat?.isSymbolicLink()) hash.update(readlinkSync(file))
+  }
+  if (personal) {
+    const t = current()
+    for (const file of [
+      'config.yaml',
+      'tasks/' + t.id + '/acceptance.yaml',
+      'tasks/' + t.id + '/cases.mjs',
+      'local/' + t.id + '/design.png',
+    ]) {
+      const path = local('.harness/' + file)
+      if (existsSync(path)) hash.update(file).update(readFileSync(path))
+    }
   }
   return hash.digest('hex')
 }

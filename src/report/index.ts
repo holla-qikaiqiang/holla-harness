@@ -67,7 +67,7 @@ export function render(data: Result, archive = false) {
       true,
     ),
   )
-  if (!archive) save(out + '/' + data.mode + '.html', read(path))
+  if (!archive) save(out + '/' + data.mode + '.html', read(local(path)))
   return summary
 }
 export function report() {

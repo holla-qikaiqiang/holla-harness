@@ -5,6 +5,8 @@ import {
   writeFileSync,
   lstatSync,
 } from 'node:fs'
+import { homedir } from 'node:os'
+import { personal, privateRoot } from './scope.js'
 import { resolve, relative, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
@@ -14,12 +16,14 @@ import Handlebars from 'handlebars'
 export const configFile = '.harness/config.yaml'
 export const pkg = fileURLToPath(new URL('../../', import.meta.url))
 export function local(p: string) {
-  const file = resolve(p),
-    rel = relative(process.cwd(), file)
+  const external = personal && (p === '.harness' || p.startsWith('.harness/'))
+  const root = external ? privateRoot : process.cwd()
+  const file = external ? resolve(root, p.slice(9)) : resolve(p)
+  const rel = relative(root, file)
   if (rel === '..' || rel.startsWith('..' + sep))
     throw Error('路径超出项目 ' + p)
-  let dir = process.cwd()
-  for (const part of rel.split(sep)) {
+  let dir = external ? homedir() : process.cwd()
+  for (const part of relative(dir, file).split(sep)) {
     dir = resolve(dir, part)
     if (lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink())
       throw Error('请使用项目内的实际路径 ' + p)
@@ -112,6 +116,17 @@ export function protectedRefs(c: Config) {
       ...(environments.test ? [environments.test] : []),
     ]),
   )
+}
+export function invocation(c: Config) {
+  const root = JSON.parse(read('package.json') || '{}')
+  if (
+    !personal &&
+    (root.devDependencies?.['@holla-world/harness'] ||
+      root.dependencies?.['@holla-world/harness'] ||
+      existsSync('node_modules/.bin/holla'))
+  )
+    return cliPrefix[c.project.manager]
+  return '~/.holla-harness/bin/holla' + (personal ? ' --local' : '')
 }
 export const cliPrefix = {
   npm: 'npm exec -- holla',

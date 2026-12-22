@@ -11,3 +11,24 @@ test.runIf(process.env.HOLLA_E2E === '1')(
   },
   60000,
 )
+
+import { mkdtempSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+test.runIf(process.env.HOLLA_E2E === '1')(
+  'personal browser evidence stays outside the project',
+  () => {
+    const home = mkdtempSync(join(tmpdir(), 'holla-e2e-'))
+    const output = execFileSync(
+      process.execPath,
+      ['scripts/demo.mjs', '--local'],
+      { encoding: 'utf8', env: { ...process.env, HOME: home } },
+    )
+    const cwd = output.split('\n')[0]
+    expect(output).toContain("checks: '8/8'")
+    expect(output).toContain(home + '/.holla-harness/projects/')
+    expect(existsSync(join(cwd, '.harness'))).toBe(false)
+    expect(existsSync(join(cwd, 'AGENTS.md'))).toBe(false)
+  },
+  60000,
+)

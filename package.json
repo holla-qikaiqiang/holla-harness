@@ -1,6 +1,6 @@
 {
   "name": "@holla-world/harness",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Holla frontend project initialization, task branches and evidence-based acceptance",
   "license": "UNLICENSED",
   "publishConfig": {
@@ -18,7 +18,9 @@
     "dist",
     "skills",
     "templates",
-    "docs"
+    "docs",
+    "bootstrap",
+    "INSTALL.md"
   ],
   "scripts": {
     "build": "tsc && node -e \"require('node:fs').chmodSync('dist/cli/index.js',0o755)\"",

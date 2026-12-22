@@ -14,6 +14,7 @@ import { chrome } from '../dist/context/index.js'
 import { createServer } from 'node:net'
 import { parse, stringify } from 'yaml'
 
+const personal = process.argv.includes('--local')
 const practice = process.argv.includes('--practice')
 const src = resolve('examples/profile-edit'),
   cli = resolve('dist/cli/index.js')
@@ -38,19 +39,23 @@ const git = (...args) =>
   )
 const run = (...args) =>
   JSON.parse(
-    execFileSync(process.execPath, [cli, ...args, '--json'], {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-    }),
+    execFileSync(
+      process.execPath,
+      [cli, ...args, ...(personal ? ['--local'] : []), '--json'],
+      {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'inherit'],
+      },
+    ),
   )
 cpSync(join(src, 'starter'), cwd, { recursive: true })
 writeFileSync(join(cwd, '.gitignore'), 'node_modules/\ndist/\n')
 mkdirSync(join(cwd, 'node_modules/.bin'), { recursive: true })
 symlinkSync(cli, join(cwd, 'node_modules/.bin/holla'))
 git('init', '-q', '-b', 'stable')
-run('init', '--yes', '--test', 'dev')
-const configPath = join(cwd, '.harness/config.yaml')
+const { root } = run('init', '--yes', '--test', 'dev')
+const configPath = join(root, 'config.yaml')
 const cfg = parse(readFileSync(configPath, 'utf8'))
 const server = createServer()
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -75,9 +80,9 @@ const { task, path } = run(
   'stable',
 )
 console.log(task.branch)
-const folder = join(cwd, path)
+const folder = resolve(cwd, path)
 cpSync(join(src, 'tests'), folder, { recursive: true })
-const sources = join(cwd, '.harness/local', id)
+const sources = join(root, 'local', id)
 cpSync(join(src, 'requirements'), sources, { recursive: true })
 const browser = await chromium.launch({ executablePath: chrome() })
 try {

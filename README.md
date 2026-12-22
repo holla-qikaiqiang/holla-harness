@@ -1,14 +1,12 @@
 # Holla Harness
 
-前端项目安装一次，之后从 Codex 或 Claude Code 发起需求。CLI 管理项目配置、Git 分支和浏览器验收。AI 客户端读取已授权的需求资料、编写代码和测试，不需要单独配置模型 Key。
+将 CLI 与共享 Skills 安装在开发者用户目录，跨项目使用。个人初始化不往业务仓库写 Harness 文件。团队模式可以提交公共指引和工程规则。支持 macOS 与 Linux。
 
 ## 直接让 Agent 安装
 
-在业务项目里打开 Codex 或 Claude Code，复制下面的指令。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.1.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.0.0/INSTALL.md ，为当前项目安装并初始化 Holla Harness。保留已有规则，检查 Git 分支和验证命令，最后运行 doctor。不要提交或推送。
-
-[安装指南](INSTALL.md) · [可选安装 Skill](bootstrap/holla-harness/SKILL.md)
+[安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
 ## 先跑一个完整示例
 
@@ -24,7 +22,13 @@ npm run demo
 
 ## 在自己的项目接入
 
-v1.0.0 从 Git 标签构建安装包，作为项目本地依赖使用。安装过程见 [INSTALL.md](INSTALL.md)。项目负责人将 .harness/vendor 下的 tgz、依赖清单、锁文件、AGENTS.md、可选 CLAUDE.md 和 .harness 配置一起纳入版本控制。后续成员正常安装依赖后即可使用。
+安装后新开会话，输入“用 Holla Harness 在当前项目做个人初始化”。需要将团队指引提交给同事时，明确选择团队模式。两种方式都不修改业务项目依赖。
+
+```bash
+~/.holla-harness/bin/holla init --local
+# 或预览团队共享模式
+~/.holla-harness/bin/holla init --shared --dry-run
+```
 
 > 开发 PROFILE-001 编辑个人资料。PRD、Confluence 技术文档和 Figma 见下方链接。按项目规则创建分支，优先用 Mock 验收，给我报告和待确认项。
 

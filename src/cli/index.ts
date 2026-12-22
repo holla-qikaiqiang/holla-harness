@@ -9,6 +9,14 @@ import { verify } from '../verification/index.js'
 import { report } from '../report/index.js'
 import { config } from '../config/index.js'
 
+import {
+  install,
+  uninstall,
+  update,
+  userDoctor,
+  version,
+} from '../user/index.js'
+import { selectScope } from '../config/scope.js'
 const json = process.argv.includes('--json')
 function print(x: unknown) {
   console.log(
@@ -23,7 +31,12 @@ const cli = new Command()
   .name('holla')
   .description('Holla Harness · 前端研发助手')
   .option('--json', '输出结构化结果')
-  .version('1.0.0')
+  .version(version)
+  .option('--local', '使用个人配置，Harness 文件仅写入用户目录')
+  .option('--shared', '使用团队配置')
+  .hook('preAction', (_root, action) =>
+    selectScope(action.name(), _root.opts()),
+  )
   .exitOverride()
 cli
   .command('init')
@@ -47,11 +60,27 @@ cli
   .option('--accept-conflicts')
   .action(async (opts) => print(await init(opts, true)))
 cli.command('context').action(() => print(context()))
-cli.command('doctor').action(() => {
-  const x = doctor()
-  print(x)
-  if (!x.ok) process.exitCode = 1
-})
+cli
+  .command('install')
+  .description('安装用户级运行时和 Agent 入口')
+  .option('--agent <names>', 'codex,claude,cursor，逗号分隔', 'codex')
+  .action((opts) => print(install(opts.agent)))
+cli
+  .command('update')
+  .description('更新用户级 Harness 至最新稳定标签')
+  .action(() => print(update()))
+cli
+  .command('uninstall')
+  .description('卸载用户级运行时与托管入口，保留项目资料')
+  .action(() => print(uninstall()))
+cli
+  .command('doctor')
+  .option('--user', '检查用户级 CLI 和 Agent 入口')
+  .action((opts) => {
+    const x = opts.user ? userDoctor() : doctor()
+    print(x)
+    if (!x.ok) process.exitCode = 1
+  })
 cli
   .command('start <id>')
   .option('--type <type>')
