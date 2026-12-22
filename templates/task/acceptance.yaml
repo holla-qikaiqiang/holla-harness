@@ -1,0 +1,5 @@
+title: {{id}}
+# cases.mjs 的默认导出按 id 提供浏览器用例
+# cases:
+#   - { id: AC-01, title: 页面加载后显示昵称 }
+cases: []

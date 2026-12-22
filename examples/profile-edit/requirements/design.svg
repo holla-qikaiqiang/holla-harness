@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" font-family="PingFang SC,sans-serif" font-size="15" fill="#192c2b">
+<rect width="390" height="844" fill="#faf9f6"/>
+<text x="24" y="45" font-size="13" fill="#50685f">个人中心</text>
+<text x="342" y="49" fill="#187766" font-size="24">✳</text>
+<text x="24" y="96" font-size="28" font-weight="bold">编辑个人资料</text>
+<defs><clipPath id="cover"><rect x="24" y="128" width="342" height="124" rx="22"/></clipPath></defs>
+<g clip-path="url(#cover)"><rect x="24" y="128" width="342" height="124" fill="#bce3d3"/>
+<circle cx="290" cy="169" r="26" fill="#ffe492"/>
+<path d="M90 255Q236 143 390 157V270H90" fill="#67b49c"/>
+<path d="M0 182Q180 186 253 260H0" fill="#23796b"/></g>
+<circle cx="84" cy="190" r="34" stroke="white" stroke-width="4" fill="#ffdfbc"/>
+<text x="71" y="200" font-size="26" font-weight="bold" fill="#663b23">林</text>
+<text x="24" y="297" font-weight="bold">昵称</text>
+<rect x="24" y="312" width="342" height="50" rx="14" fill="white" stroke="#d9dfda"/>
+<text x="40" y="343">林夏</text><text x="24" y="382" fill="#61726e" font-size="12">请输入 2 至 20 个字符</text>
+<text x="24" y="426" font-weight="bold">个人简介</text>
+<rect x="24" y="440" width="342" height="112" rx="14" fill="white" stroke="#d9dfda"/>
+<text x="40" y="471">周末去海边散步。</text><text x="324" y="573" fill="#61726e" font-size="12">8 / 100</text>
+<rect x="24" y="608" width="342" height="52" rx="14" fill="#126756"/>
+<text x="165" y="640" fill="white" font-weight="bold">保存修改</text></svg>

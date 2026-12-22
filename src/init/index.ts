@@ -1,0 +1,232 @@
+import { existsSync, readdirSync, renameSync } from 'node:fs'
+import { stringify } from 'yaml'
+import * as prompt from '@clack/prompts'
+import {
+  configFile,
+  config,
+  local,
+  read,
+  save,
+  cliPrefix,
+  protectedRefs,
+  template,
+  schema,
+} from '../config/index.js'
+import { detect, apps } from '../detector/index.js'
+import { optionalGit } from '../git/command.js'
+
+export function managed(old: string, body: string, comment = false) {
+  const marker = (name: string) =>
+    comment ? '# holla-harness:' + name : '<!-- holla-harness:' + name + ' -->'
+  const begin = marker('start'),
+    end = marker('end')
+  const block = begin + '\n' + body.trimEnd() + '\n' + end
+  if (!old.includes(begin) && !old.includes(end))
+    return (
+      old + (old ? (old.endsWith('\n') ? '\n' : '\n\n') : '') + block + '\n'
+    )
+  if (
+    old.split(begin).length !== 2 ||
+    old.split(end).length !== 2 ||
+    old.indexOf(begin) > old.indexOf(end)
+  )
+    throw Error('托管区块不完整或重复，请手动检查')
+  return (
+    old.slice(0, old.indexOf(begin)) +
+    block +
+    old.slice(old.indexOf(end) + end.length)
+  )
+}
+type Flags = {
+  dryRun?: boolean
+  yes?: boolean
+  app?: string
+  base?: string
+  test?: string
+  claude?: boolean
+  figma?: boolean
+  playwright?: boolean
+  acceptConflicts?: boolean
+}
+function selected<T>(value: T): Exclude<T, symbol> {
+  if (typeof value === 'symbol') throw Error('已取消，未写入')
+  return value as Exclude<T, symbol>
+}
+export async function init(opts: Flags, sync = false, interactive = false) {
+  if (optionalGit('rev-parse', '--show-prefix'))
+    throw Error('请在 Git 根目录初始化')
+  const previous = existsSync(configFile) ? config() : null
+  if (sync && !previous) throw Error('请先运行 holla init')
+  if (previous && opts.app && opts.app !== previous.project.app)
+    throw Error('已有配置，切换应用前请先更新 config.yaml')
+  const choices = apps()
+  let app = previous?.project.app ?? opts.app
+  const ask = interactive && !opts.yes && !opts.dryRun && !sync
+  if (!app && choices.length && ask)
+    app = selected(
+      await prompt.select({
+        message: '选择应用',
+        options: ['.', ...choices].map((value) => ({ label: value, value })),
+      }),
+    )
+  if (!app && choices.length > 1 && !opts.dryRun)
+    throw Error('请用 --app 选择应用或根目录 .，候选 ' + choices.join(', '))
+  const detected = detect(app ?? choices[0] ?? '.')
+  const c = previous ?? detected.config
+  if (previous) c.project.stack = detected.config.project.stack
+  if (!previous) {
+    if (opts.base) c.git.base = c.git.environments.production = opts.base
+    if (opts.test) c.git.environments.test = opts.test
+    if (ask) {
+      prompt.log.info(stringify(detected))
+      for (const key of ['figma', 'playwright', 'claude'] as const)
+        c.features[key] = selected(
+          await prompt.confirm({
+            message: '启用 ' + key + '？',
+            initialValue: true,
+          }),
+        )
+      c.git.base = selected(
+        await prompt.text({
+          message: '开发基线',
+          defaultValue: c.git.base,
+          placeholder: c.git.base,
+        }),
+      )
+      c.git.environments.test = selected(
+        await prompt.text({
+          message: '提测分支（- 表示无）',
+          defaultValue: c.git.environments.test ?? '-',
+          placeholder: c.git.environments.test ?? '-',
+        }),
+      )
+      if (c.git.environments.test === '-') c.git.environments.test = null
+      c.git.environments.production = selected(
+        await prompt.text({
+          message: '正式分支',
+          defaultValue: c.git.environments.production,
+          placeholder: c.git.environments.production,
+        }),
+      )
+      c.git.requireIssue = selected(
+        await prompt.confirm({
+          message: '必须使用数字 Issue 编号？',
+          initialValue: c.git.requireIssue,
+        }),
+      )
+      for (const key of ['feature', 'bugfix'])
+        c.git.branches[key] = selected(
+          await prompt.text({
+            message: key + ' 分支格式',
+            placeholder: c.git.branches[key],
+            defaultValue: c.git.branches[key],
+          }),
+        )
+    }
+    for (const k of ['claude', 'figma', 'playwright'] as const)
+      if (opts[k] === false) c.features[k] = false
+    c.git.protectedBranches = []
+    c.git.protectedBranches = protectedRefs(c)
+    schema.parse(c)
+  }
+  const data = {
+    ...c,
+    cli: cliPrefix[c.project.manager],
+    protected: protectedRefs(c).join('、'),
+    test: c.git.environments.test ?? '未指定',
+    ...Object.fromEntries(
+      Object.entries(detected)
+        .filter(([, v]) => Array.isArray(v))
+        .map(([k, v]) => [k, (v as string[]).join('、') || '待确认']),
+    ),
+  }
+  const writes = new Map<string, string>(),
+    renames = new Map<string, string>()
+  function put(p: string, v: string) {
+    if (read(local(p)) !== v) writes.set(p, v)
+  }
+  function original(name: string) {
+    const names = readdirSync('.').filter(
+      (x) => x.toLowerCase() === name.toLowerCase(),
+    )
+    if (names.length > 1) throw Error('存在大小写冲突 ' + name)
+    if (names[0] && names[0] !== name) renames.set(names[0], name)
+    return read(local(names[0] ?? name))
+  }
+  const agents = original('AGENTS.md')
+  const claude = c.features.claude ? original('CLAUDE.md') : ''
+  const warnings = (agents + '\n' + claude)
+    .replace(
+      /<!-- holla-harness:start -->[\s\S]*?<!-- holla-harness:end -->/g,
+      '',
+    )
+    .split('\n')
+    .filter((line) => /分支|基线|branch|push|commit|提交|合并|发布/i.test(line))
+    .map(() => '请核对原有分支或交付规则')
+  if (!previous) put(configFile, stringify(c))
+  put('AGENTS.md', managed(agents, template('agents/guide.md', data)))
+  if (
+    c.features.claude &&
+    (!/^@AGENTS\.md\s*$/m.test(claude) ||
+      claude.includes('<!-- holla-harness:start -->'))
+  )
+    put('CLAUDE.md', managed(claude, '@AGENTS.md'))
+  const ignore = '.harness/.gitignore'
+  put(
+    ignore,
+    managed(
+      read(local(ignore)),
+      '/local/\n/reports/\n**/.env*\n**/*.png\n**/*.jpg\n**/*.webp\n**/*.har\n**/raw/',
+      true,
+    ),
+  )
+  for (const key of [
+    'architecture',
+    'conventions',
+    'api',
+    'components',
+    'git',
+  ]) {
+    const file = '.harness/context/' + key + '.md'
+    put(
+      file,
+      managed(read(local(file)), template('context/' + key + '.md', data)),
+    )
+  }
+  if (!existsSync('.harness/tasks')) put('.harness/tasks/.gitkeep', '\n')
+  const result = {
+    dryRun: !!opts.dryRun,
+    apps: choices,
+    detected,
+    config: c,
+    changes: [...writes.keys()],
+    renames: Object.fromEntries(renames),
+    warnings: [...new Set(warnings)],
+  }
+  if (!opts.dryRun) {
+    if (ask) {
+      prompt.log.info(
+        stringify({
+          config: c,
+          changes: result.changes,
+          renames: result.renames,
+          warnings: result.warnings,
+        }),
+      )
+      if (
+        !selected(await prompt.confirm({ message: '确认项目规则和以上变更？' }))
+      )
+        throw Error('未写入')
+    } else if (
+      warnings.length &&
+      !opts.acceptConflicts &&
+      (writes.size || renames.size)
+    )
+      throw Error(
+        '检测到已有分支或交付指引，请先核对，确认后传 --accept-conflicts',
+      )
+    for (const [old, name] of renames) renameSync(old, name)
+    for (const [p, v] of writes) save(p, v)
+  }
+  return result
+}

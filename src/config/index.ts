@@ -1,0 +1,120 @@
+import {
+  existsSync,
+  readFileSync,
+  mkdirSync,
+  writeFileSync,
+  lstatSync,
+} from 'node:fs'
+import { resolve, relative, dirname, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parse } from 'yaml'
+import { z } from 'zod'
+import Handlebars from 'handlebars'
+
+export const configFile = '.harness/config.yaml'
+export const pkg = fileURLToPath(new URL('../../', import.meta.url))
+export function local(p: string) {
+  const file = resolve(p),
+    rel = relative(process.cwd(), file)
+  if (rel === '..' || rel.startsWith('..' + sep))
+    throw Error('路径超出项目 ' + p)
+  let dir = process.cwd()
+  for (const part of rel.split(sep)) {
+    dir = resolve(dir, part)
+    if (lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink())
+      throw Error('请使用项目内的实际路径 ' + p)
+  }
+  return file
+}
+export const read = (file: string) =>
+  existsSync(file) ? readFileSync(file, 'utf8') : ''
+export function save(p: string, data: string | Buffer) {
+  const file = local(p)
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, data)
+}
+export function template(name: string, values: unknown, html = false) {
+  return Handlebars.compile(
+    readFileSync(resolve(pkg, 'templates', name), 'utf8'),
+    { noEscape: !html },
+  )(values)
+}
+export const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/)
+export const taskType = z.enum([
+  'feature',
+  'bugfix',
+  'hotfix',
+  'ui',
+  'refactor',
+])
+const ref = z
+  .string()
+  .regex(/^[\w][\w./-]*$/)
+  .refine((x) => !x.includes('..'))
+export const schema = z.object({
+  version: z.literal(1),
+  project: z.object({
+    name: z.string(),
+    app: z.string(),
+    manager: z.enum(['pnpm', 'npm', 'yarn']),
+    stack: z.string(),
+    monorepo: z.boolean(),
+  }),
+  features: z.object({
+    claude: z.boolean(),
+    figma: z.boolean(),
+    playwright: z.boolean(),
+  }),
+  git: z.object({
+    remote: z.string().regex(/^[\w][\w.-]*$/),
+    base: ref,
+    environments: z.object({ test: ref.nullable(), production: ref }),
+    protectedBranches: z.array(ref),
+    branches: z.record(z.string(), z.string()),
+    requireIssue: z.boolean().default(false),
+    autoCreate: z.boolean(),
+    autoCommit: z.literal(false),
+    autoPush: z.literal(false),
+  }),
+  verify: z.object({
+    scripts: z.array(z.string().regex(/^[\w][\w:.-]*$/)),
+    url: z
+      .url()
+      .refine(
+        (s) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(s),
+        '请使用本地 HTTP 地址',
+      ),
+    devScript: z
+      .string()
+      .regex(/^[\w][\w:.-]*$/)
+      .nullable(),
+    viewport: z.object({
+      width: z.int().positive(),
+      height: z.int().positive(),
+    }),
+  }),
+})
+export type Config = z.infer<typeof schema>
+export function config() {
+  const raw = read(local(configFile))
+  if (!raw) throw Error('请先在项目根目录运行 holla init')
+  const c = schema.parse(parse(raw))
+  local(c.project.app)
+  return c
+}
+export function protectedRefs(c: Config) {
+  const { base, environments, protectedBranches } = c.git
+  return Array.from(
+    new Set([
+      base,
+      ...protectedBranches,
+      environments.production,
+      ...(environments.test ? [environments.test] : []),
+    ]),
+  )
+}
+export const cliPrefix = {
+  npm: 'npm exec -- holla',
+  pnpm: 'pnpm exec holla',
+  yarn: 'yarn holla',
+}

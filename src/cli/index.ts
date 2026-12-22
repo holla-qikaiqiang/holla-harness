@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+import { Command } from 'commander'
+import { stringify } from 'yaml'
+import { init } from '../init/index.js'
+import { context, doctor } from '../context/index.js'
+import { start, status, current, changeList } from '../task/index.js'
+import { list, show } from '../skills/index.js'
+import { verify } from '../verification/index.js'
+import { report } from '../report/index.js'
+import { config } from '../config/index.js'
+
+const json = process.argv.includes('--json')
+function print(x: unknown) {
+  console.log(
+    json
+      ? JSON.stringify(x)
+      : typeof x === 'string'
+        ? x
+        : stringify(x).trimEnd(),
+  )
+}
+const cli = new Command()
+  .name('holla')
+  .description('Holla Harness · 前端研发助手')
+  .option('--json', '输出结构化结果')
+  .version('1.0.0')
+  .exitOverride()
+cli
+  .command('init')
+  .description('初始化当前项目')
+  .option('--dry-run')
+  .option('-y, --yes')
+  .option('--app <path>')
+  .option('--base <branch>')
+  .option('--test <branch>')
+  .option('--no-claude')
+  .option('--no-playwright')
+  .option('--no-figma')
+  .option('--accept-conflicts')
+  .action(async (opts) => {
+    print(await init(opts, false, !!process.stdin.isTTY && !json))
+  })
+cli
+  .command('sync')
+  .description('同步托管区块，保留项目配置')
+  .option('--dry-run')
+  .option('--accept-conflicts')
+  .action(async (opts) => print(await init(opts, true)))
+cli.command('context').action(() => print(context()))
+cli.command('doctor').action(() => {
+  const x = doctor()
+  print(x)
+  if (!x.ok) process.exitCode = 1
+})
+cli
+  .command('start <id>')
+  .option('--type <type>')
+  .option('--slug <slug>')
+  .option('--current')
+  .option('--local-base <branch>')
+  .action((id, o) => print(start(id, o)))
+cli.command('status').action(() => print(status()))
+const skills = cli.command('skill')
+skills.command('list').action(() => print(list()))
+skills.command('show <name>').action((name) => print(show(name)))
+cli
+  .command('verify')
+  .description('运行项目检查和验收用例')
+  .option('--real', '显式使用已配置的测试接口')
+  .option('--existing', '使用运行中的测试应用')
+  .action(async (opts) => {
+    const x = await verify(opts)
+    print(x)
+    if (x.status !== 'pass')
+      process.exitCode = x.status === 'incomplete' ? 2 : 1
+  })
+cli.command('report').action(() => print(report()))
+cli.command('finish').action(() => {
+  const t = current(),
+    c = config()
+  const lastRun = report()
+  print({
+    task: t,
+    changes: changeList(t),
+    lastRun,
+    suggestion:
+      lastRun.status !== 'pass'
+        ? '检查未通过项并重新执行 verify'
+        : '核对最近验收与当前改动，手动提交后提测 ' +
+          (c.git.environments.test ?? '待确认') +
+          '，正式目标 ' +
+          c.git.environments.production,
+    commit:
+      (t.type === 'bugfix' || t.type === 'hotfix'
+        ? 'fix'
+        : t.type === 'refactor'
+          ? 'refactor'
+          : 'feat') +
+      '(' +
+      t.id +
+      '): <变更摘要>',
+  })
+})
+try {
+  await cli.parseAsync()
+} catch (e) {
+  if (
+    e instanceof Error &&
+    e.name === 'CommanderError' &&
+    'exitCode' in e &&
+    e.exitCode === 0
+  )
+    process.exitCode = 0
+  else {
+    const error = e instanceof Error ? e.message : String(e)
+    if (json) print({ error })
+    else console.error(error)
+    process.exitCode = 1
+  }
+}

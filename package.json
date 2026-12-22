@@ -1,0 +1,48 @@
+{
+  "name": "@holla-world/harness",
+  "version": "1.0.0",
+  "description": "Holla frontend project initialization, task branches and evidence-based acceptance",
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "holla": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "templates",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsc && node -e \"require('node:fs').chmodSync('dist/cli/index.js',0o755)\"",
+    "setup": "npm run build && node scripts/setup.mjs",
+    "prepack": "npm run build",
+    "test": "npm run build && vitest run",
+    "demo": "node scripts/demo.mjs",
+    "practice": "node scripts/demo.mjs --practice"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.0.0",
+    "commander": "^14.0.0",
+    "handlebars": "^4.7.8",
+    "playwright": "^1.56.1",
+    "yaml": "^2.8.1",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^22.18.0",
+    "vitest": "^4.0.0",
+    "vite": "^7.1.0",
+    "vue": "^3.5.0",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "prettier": "^3.6.0"
+  }
+}
