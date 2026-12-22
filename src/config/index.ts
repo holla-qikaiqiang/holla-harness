@@ -1,3 +1,4 @@
+import { resolveTargets } from '../git/environments.js'
 import {
   existsSync,
   readFileSync,
@@ -46,6 +47,7 @@ export function template(name: string, values: unknown, html = false) {
 export const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/)
 export const taskType = z.enum([
   'feature',
+  'technical',
   'bugfix',
   'hotfix',
   'ui',
@@ -72,7 +74,16 @@ export const schema = z.object({
   git: z.object({
     remote: z.string().regex(/^[\w][\w.-]*$/),
     base: ref,
-    environments: z.object({ test: ref.nullable(), production: ref }),
+    environments: z
+      .object({
+        test: ref.nullable(),
+        preproduction: ref.nullable().optional(),
+        production: ref,
+      })
+      .refine((t) => {
+        const branches = Object.values(t).filter(Boolean)
+        return branches.length === new Set(branches).size
+      }, '测试、预发与线上分支不能重复'),
     protectedBranches: z.array(ref),
     branches: z.record(z.string(), z.string()),
     requireIssue: z.boolean().default(false),
@@ -103,6 +114,35 @@ export function config() {
   const raw = read(local(configFile))
   if (!raw) throw Error('请先在项目根目录运行 holla init')
   const c = schema.parse(parse(raw))
+  // Only migrate complete legacy presets in memory. Keep custom branch templates.
+  const { branches, environments } = c.git
+  if (
+    environments.preproduction === undefined &&
+    Object.keys(branches).length === 4
+  ) {
+    const prefixes = {
+      feature: 'feature',
+      bugfix: 'fix',
+      hotfix: 'hotfix',
+      refactor: 'refactor',
+    }
+    const entries = Object.entries(prefixes)
+    const issues =
+      entries.every(([key]) => branches[key] === 'issue{id}') &&
+      c.git.requireIssue
+    if (
+      issues ||
+      entries.every(
+        ([key, prefix]) => branches[key] === prefix + '/{id}-{slug}',
+      )
+    ) {
+      for (const [key, prefix] of entries) branches[key] = prefix + '/{slug}'
+      if (issues) c.git.requireIssue = false
+    }
+  }
+  c.git.branches.technical = 'issue{id}'
+  c.git.environments = resolveTargets(c.git.environments, c.git.remote)
+  c.git.protectedBranches = protectedRefs(c)
   local(c.project.app)
   return c
 }
@@ -114,6 +154,7 @@ export function protectedRefs(c: Config) {
       ...protectedBranches,
       environments.production,
       ...(environments.test ? [environments.test] : []),
+      ...(environments.preproduction ? [environments.preproduction] : []),
     ]),
   )
 }

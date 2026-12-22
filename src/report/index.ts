@@ -1,3 +1,4 @@
+import type { Targets } from '../git/environments.js'
 import { read, save, template, local } from '../config/index.js'
 import { current, output, snapshot, type Task } from '../task/index.js'
 import type { Check } from '../verification/index.js'
@@ -11,7 +12,7 @@ type Result = {
   mode: string
   at: string
   changes: string[]
-  targets: { test: string | null; production: string }
+  targets: Targets
 }
 const count = (items: Check[]) =>
   items.filter((x) => x.status === 'pass').length + '/' + items.length

@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.1/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 

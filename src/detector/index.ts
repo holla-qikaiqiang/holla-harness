@@ -1,3 +1,4 @@
+import { inferTargets } from '../git/environments.js'
 import { existsSync, readdirSync, globSync } from 'node:fs'
 import { basename, join, dirname } from 'node:path'
 import { parse } from 'yaml'
@@ -30,7 +31,7 @@ export function apps(): string[] {
         .sort()
     : []
 }
-export function detect(app = '.') {
+export function detect(app = '.', baseOverride?: string) {
   const root = JSON.parse(read('package.json') || '{}')
   const manifest = read(local(join(app, 'package.json')))
   if (!manifest) throw Error('应用缺少 package.json，请检查 --app')
@@ -150,18 +151,20 @@ export function detect(app = '.') {
       .flat()
       .map((x) => x.split(' ')[1]),
   ])
+  const business = names.has('stable') && names.has('dev')
+  const library = names.has('main') && names.has('beta')
   const base =
+    baseOverride ||
+    (library && (!business || defaultRemote === 'main')
+      ? 'main'
+      : business
+        ? 'stable'
+        : null) ||
     defaultRemote ||
     ['stable', 'main', 'master'].find((x) => names.has(x)) ||
     branch() ||
     'main'
-  const test =
-    ['dev', 'beta', 'develop', 'staging'].find(
-      (x) => names.has(x) && x !== base,
-    ) ?? null
-  const issues = refs.filter((x) => /^issue\d+$/.test(x)).length
-  const requireIssue = issues >= 2 && issues >= refs.length / 2
-  const pattern = requireIssue ? 'issue{id}' : null
+  const environments = inferTargets(base, names, refs)
   const scripts = Object.keys(p.scripts ?? {})
   const config = schema.parse({
     version: 1,
@@ -176,14 +179,15 @@ export function detect(app = '.') {
     git: {
       remote: 'origin',
       base,
-      environments: { test, production: base },
-      protectedBranches: [base, ...(test ? [test] : [])],
-      requireIssue,
+      environments,
+      protectedBranches: Object.values(environments).filter(Boolean),
+      requireIssue: false,
       branches: {
-        feature: pattern ?? 'feature/{id}-{slug}',
-        bugfix: pattern ?? 'fix/{id}-{slug}',
-        hotfix: pattern ?? 'hotfix/{id}-{slug}',
-        refactor: pattern ?? 'refactor/{id}-{slug}',
+        feature: 'feature/{slug}',
+        technical: 'issue{id}',
+        bugfix: 'fix/{slug}',
+        hotfix: 'hotfix/{slug}',
+        refactor: 'refactor/{slug}',
       },
       autoCreate: true,
       autoCommit: false,

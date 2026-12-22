@@ -3,7 +3,7 @@ name: holla-harness
 description: 用户指定 Holla Harness 时，为前端项目初始化个人或共享配置，按项目约定处理需求、分支、Mock 和验收，或检查、升级、卸载用户级工具。
 ---
 
-用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.0/INSTALL.md 。
+用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.1/INSTALL.md 。
 
 ## 版本提示
 

@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { project } from '../fixtures/project.js'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -44,15 +44,21 @@ test('Nuxt workspace app and CI rules', () => {
   expect(x.detected.ui).toContain('@vant/nuxt')
   expect(x.config.git.environments.test).toBe('dev')
 })
-test('main beta issue pattern and protected branch', () => {
+test('main beta uses semantic branches even with historical issue branches', () => {
   const { run, git, commit } = project('main')
   for (const name of ['beta', 'issue2', 'issue3', 'issue4']) git('branch', name)
   const { config } = run('init')
-  expect(config.git.environments).toEqual({ test: 'beta', production: 'main' })
+  expect(config.git.environments).toEqual({
+    test: null,
+    preproduction: 'beta',
+    production: 'main',
+  })
   commit()
-  expect(run('start abc', 1).error).toContain('Issue')
+  expect(run('start 6', 1).error).toContain('--slug')
   expect(run('start 6 --current', 1).error).toContain('保护')
-  expect(run('start 6 --local-base main').task.branch).toBe('issue6')
+  expect(run('start 6 --slug upgrade-im --local-base main').task.branch).toBe(
+    'feature/upgrade-im',
+  )
 })
 test('remote branch tracking, clean switch, local resume, ignored private artifacts', () => {
   const { git, run, commit, put, get } = project()
@@ -62,16 +68,16 @@ test('remote branch tracking, clean switch, local resume, ignored private artifa
   const remote = mkdtempSync(join(tmpdir(), 'holla-remote-'))
   git('init', '--bare', '-q', '-b', 'stable', remote)
   git('remote', 'add', 'origin', remote)
-  git('push', '-q', 'origin', 'stable', 'stable:refs/heads/fix/B')
+  git('push', '-q', 'origin', 'stable', 'stable:refs/heads/fix/b')
   const a = run('start A --slug profile')
-  expect(a.task.branch).toBe('feature/A-profile')
+  expect(a.task.branch).toBe('feature/profile')
   put('.harness/tasks/A/plan.md', 'in progress')
   expect(run('start A').mode).toBe('current')
   expect(run('start B --type bugfix', 1).error).toContain('未提交')
   expect(get('.harness/tasks/A/plan.md')).toBe('in progress')
   commit()
   expect(run('start B --type bugfix').mode).toBe('remote')
-  expect(git('rev-parse', '--abbrev-ref', '@{u}')).toBe('origin/fix/B')
+  expect(git('rev-parse', '--abbrev-ref', '@{u}')).toBe('origin/fix/b')
   commit()
   git('remote', 'remove', 'origin')
   expect(run('start A').mode).toBe('local')
@@ -79,7 +85,7 @@ test('remote branch tracking, clean switch, local resume, ignored private artifa
   put('.harness/reports/A/index.html', 'private')
   expect(git('status', '--porcelain')).toBe('')
   expect(run('start C', 1).error).toContain('--local-base')
-  expect(git('branch', '--show-current')).toBe('feature/A-profile')
+  expect(git('branch', '--show-current')).toBe('feature/profile')
 }, 20000)
 test('script failure and missing case remain visible, raw material excluded', () => {
   const { run, put, commit, get, cwd } = project()
@@ -115,3 +121,125 @@ test('empty checks never pass, doctor includes fallback', () => {
   run('start TASK --local-base stable')
   expect(run('verify', 2).status).toBe('incomplete')
 })
+test('business environments include only real preonline refs, independent of default HEAD', () => {
+  const { git, run, get, commit, put } = project('stable')
+  git('branch', 'dev')
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD')
+  git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/dev')
+  put(
+    '.github/workflows/deploy.yml',
+    'on: {push: {branches: [stable,dev,preonline]}}',
+  )
+  expect(run('init --dry-run').config.git.environments).toEqual({
+    test: 'dev',
+    preproduction: null,
+    production: 'stable',
+  })
+  git('update-ref', 'refs/remotes/origin/preonline', 'HEAD')
+  const { config } = run('init')
+  expect(config.git.base).toBe('stable')
+  expect(config.git.environments).toEqual({
+    test: 'dev',
+    preproduction: 'preonline',
+    production: 'stable',
+  })
+  expect(config.git.protectedBranches).toContain('preonline')
+  expect(get('AGENTS.md')).toContain('测试 dev，预发 preonline，线上 stable')
+  commit()
+  git('switch', '-qc', 'preonline')
+  expect(run('start edit --current', 1).error).toContain('保护')
+  git('switch', '-q', 'stable')
+  expect(run('start upgrade-im --local-base stable').task.branch).toBe(
+    'feature/upgrade-im',
+  )
+  expect(run('start NEWS-1 --slug upgrade-im', 1).error).toContain('其他任务')
+  run('verify', 2)
+  expect(get('.harness/reports/upgrade-im/index.html')).toContain(
+    '预发 <code>preonline</code>',
+  )
+}, 20000)
+test('legacy main/beta config keeps file content and corrects runtime targets', () => {
+  const { run, put, get } = project('main')
+  const { config } = run('init')
+  config.git.environments = { test: 'beta', production: 'main' }
+  config.git.requireIssue = true
+  delete config.git.branches.technical
+  for (const key in config.git.branches) config.git.branches[key] = 'issue{id}'
+  const original = JSON.stringify(config)
+  put('.harness/config.yaml', original)
+  expect(run('status').targets).toEqual({
+    production: 'main',
+    test: null,
+    preproduction: 'beta',
+  })
+  expect(run('context').config.git.branches.feature).toBe('feature/{slug}')
+  run('sync')
+  expect(get('.harness/config.yaml')).toBe(original)
+  expect(get('.harness/context/git.md')).toContain('预发 beta，线上 main')
+  expect(get('.harness/context/git.md')).not.toContain('测试 beta')
+})
+
+test('technical tasks reuse a GitHub number without creating an issue', () => {
+  const { git, run, commit } = project('main')
+  git('branch', 'beta')
+  run('init')
+  commit()
+  expect(run('start ABC --type technical', 1).error).toContain('GitHub Issue')
+  expect(run('start 72 --type technical --local-base main').task.branch).toBe(
+    'issue72',
+  )
+  expect(run('start 72').mode).toBe('current')
+  expect(run('start 73 --type technical --current', 1).error).toContain(
+    'issue73',
+  )
+}, 15000)
+
+test('explicit issue creation uses the configured GitHub repo and its returned number', () => {
+  const { git, run, put, commit, cwd, get } = project()
+  git('remote', 'add', 'origin', 'git@github.com:example/demo.git')
+  run('init')
+  put(
+    'bin/gh',
+    `#!/bin/sh
+echo "$@" >> .git/issued
+echo "https://github.com/example/demo/issues/123"
+`,
+  )
+  chmodSync(join(cwd, 'bin/gh'), 0o755)
+  commit()
+  const result = run(
+    'start --type technical --create-issue upgrade --body dependencies --local-base stable',
+    0,
+    { PATH: join(cwd, 'bin') + ':/usr/bin:/bin' },
+  )
+  expect(result.task).toMatchObject({
+    id: '123',
+    branch: 'issue123',
+    type: 'technical',
+    issueUrl: 'https://github.com/example/demo/issues/123',
+  })
+  expect(get('.harness/tasks/123/plan.md')).toContain('/issues/123')
+  expect(run('start 123 --type technical').mode).toBe('current')
+  expect(get('.git/issued').trim()).toBe(
+    'issue create --repo github.com/example/demo --title upgrade --body dependencies',
+  )
+}, 15000)
+
+test('when checkout fails after issue creation, return the existing issue for recovery', () => {
+  const { git, run, put, commit, cwd } = project()
+  git('remote', 'add', 'origin', 'https://github.com/example/demo.git')
+  run('init')
+  put('bin/gh', '#!/bin/sh\necho "https://github.com/example/demo/issues/92"\n')
+  chmodSync(join(cwd, 'bin/gh'), 0o755)
+  commit()
+  const error = run(
+    'start --type technical --create-issue upgrade --body details --local-base missing',
+    1,
+    { PATH: join(cwd, 'bin') + ':/usr/bin:/bin' },
+  ).error
+  expect(error).toContain('holla start 92 --type technical')
+  expect(error).toContain('https://github.com/example/demo/issues/92')
+  expect(run('start 92 --type technical --local-base stable').task.branch).toBe(
+    'issue92',
+  )
+}, 15000)

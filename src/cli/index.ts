@@ -7,6 +7,7 @@ import { start, status, current, changeList } from '../task/index.js'
 import { list, show } from '../skills/index.js'
 import { verify } from '../verification/index.js'
 import { report } from '../report/index.js'
+import { describeTargets } from '../git/environments.js'
 import { config } from '../config/index.js'
 
 import {
@@ -53,7 +54,8 @@ cli
   .option('-y, --yes')
   .option('--app <path>')
   .option('--base <branch>')
-  .option('--test <branch>')
+  .option('--test <branch>', '测试分支，- 表示无')
+  .option('--preproduction <branch>', '预发分支，- 表示无')
   .option('--no-claude')
   .option('--no-playwright')
   .option('--no-figma')
@@ -111,8 +113,13 @@ cli
     if (!x.ok) process.exitCode = 1
   })
 cli
-  .command('start <id>')
-  .option('--type <type>')
+  .command('start [id]')
+  .option(
+    '--type <type>',
+    'feature | technical | ui | bugfix | hotfix | refactor',
+  )
+  .option('--create-issue <title>', '显式在当前项目 GitHub 远端创建技术 Issue')
+  .option('--body <text>', '新建技术 Issue 的说明')
   .option('--slug <slug>')
   .option('--current')
   .option('--local-base <branch>')
@@ -141,20 +148,21 @@ cli.command('finish').action(async () => {
     task: t,
     changes: changeList(t),
     lastRun,
+    targets: c.git.environments,
     update: lastRun.status === 'pass' ? await notice('finish') : undefined,
     suggestion:
       lastRun.status !== 'pass'
         ? '检查未通过项并重新执行 verify'
-        : '核对最近验收与当前改动，手动提交后提测 ' +
-          (c.git.environments.test ?? '待确认') +
-          '，正式目标 ' +
-          c.git.environments.production,
+        : '核对最近验收与当前改动，按项目流程手动提交。' +
+          describeTargets(c.git.environments),
     commit:
       (t.type === 'bugfix' || t.type === 'hotfix'
         ? 'fix'
-        : t.type === 'refactor'
-          ? 'refactor'
-          : 'feat') +
+        : t.type === 'technical'
+          ? 'chore'
+          : t.type === 'refactor'
+            ? 'refactor'
+            : 'feat') +
       '(' +
       t.id +
       '): <变更摘要>',

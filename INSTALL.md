@@ -1,8 +1,8 @@
-# Holla Harness v1.2.0 · 安装到 Agent
+# Holla Harness v1.2.1 · 安装到 Agent
 
 把这段话发给 Codex、Claude Code 或 Cursor。
 
-> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
+> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.1/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
 
 ## 已安装用户
 
@@ -19,7 +19,7 @@
   set -eu
   work=$(mktemp -d)
   cd "$work"
-  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.2.0
+  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.2.1
   curl -fsSLO "$base/holla-harness.tgz"
   curl -fsSLO "$base/SHA256SUMS"
   shasum -a 256 -c SHA256SUMS

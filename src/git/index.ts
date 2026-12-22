@@ -14,7 +14,12 @@ export type Options = {
   current?: boolean
   localBase?: string
 }
-export function switchTask(id: string, opts: Options, previous?: string) {
+export function switchTask(
+  id: string,
+  opts: Options,
+  previous?: string,
+  occupied: string[] = [],
+) {
   rootCheck()
   const c = config(),
     g = c.git,
@@ -23,11 +28,34 @@ export function switchTask(id: string, opts: Options, previous?: string) {
   if (g.requireIssue && !/^\d+$/.test(id))
     throw Error('该项目要求数字 Issue 编号')
   const type = taskType.parse(opts.type ?? 'feature')
+  if (type === 'technical') {
+    if (!/^[1-9]\d*$/.test(id))
+      throw Error('技术任务需要 GitHub Issue 正整数编号')
+    if (opts.slug) throw Error('技术任务分支使用 issue<序号>，无需 --slug')
+    if (opts.current && start !== 'issue' + id)
+      throw Error('技术任务分支应为 issue' + id)
+  }
   const pattern =
     g.branches[type] ?? (type === 'ui' ? g.branches.feature : undefined)
   if (!pattern && !opts.current && !previous)
     throw Error('请配置分支模板 ' + type)
-  const slug = opts.slug ? idSchema.parse(opts.slug) : ''
+  const semantic = pattern?.includes('{slug}') && !pattern.includes('{id}')
+  const slug = semantic
+    ? idSchema
+        .parse(opts.slug ?? id)
+        .toLowerCase()
+        .replaceAll('_', '-')
+    : opts.slug
+      ? idSchema.parse(opts.slug)
+      : ''
+  if (
+    !opts.current &&
+    !previous &&
+    semantic &&
+    (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) ||
+      (/^(?:issue-?\d+|[a-z]+-\d+)$/.test(slug) && !opts.slug))
+  )
+    throw Error('请以 --slug upgrade-im 提供语义化分支短名')
   const name = opts.current
     ? start
     : (previous ??
@@ -35,6 +63,7 @@ export function switchTask(id: string, opts: Options, previous?: string) {
         .replaceAll('{id}', id)
         .replaceAll('{slug}', slug)
         .replace(/[-_]+$/, ''))
+  if (occupied.includes(name)) throw Error('分支已关联其他任务，请更换 --slug')
   if (!/^[\w][\w./-]*$/.test(name) || protectedRefs(c).includes(name))
     throw Error('不能使用保护分支或非法名称 ' + name)
   git('check-ref-format', '--branch', name)

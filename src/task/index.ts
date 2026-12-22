@@ -19,12 +19,14 @@ import {
   protectedRefs,
 } from '../config/index.js'
 import { branch, optionalGit, changed, git } from '../git/command.js'
+import { createIssue } from '../git/issue.js'
 import { switchTask, type Options } from '../git/index.js'
 
 const task = z.object({
   id: idSchema,
   branch: z.string(),
   type: taskType,
+  issueUrl: z.url().optional(),
   base: z.string(),
   revision: z.string().regex(/^[a-f0-9]{40,64}$/),
 })
@@ -45,7 +47,36 @@ export function current() {
     throw Error('请先运行 holla start 建立或恢复当前任务')
   return active
 }
-export function start(id: string, opts: Options) {
+export function start(
+  id: string | undefined,
+  opts: Options & { createIssue?: string; body?: string },
+) {
+  if (opts.createIssue !== undefined) {
+    if (opts.type !== 'technical' || id || opts.current || opts.slug)
+      throw Error(
+        '新建 Issue 仅适用于 --type technical，不要同时指定编号、当前分支或短名',
+      )
+    const issue = createIssue(opts.createIssue, opts.body ?? '')
+    try {
+      return startBranch(issue.number, opts, issue.link)
+    } catch (e) {
+      throw Error(
+        '已创建 ' +
+          issue.link +
+          '，请复用 holla start ' +
+          issue.number +
+          ' --type technical。' +
+          (e instanceof Error ? e.message : String(e)),
+      )
+    }
+  }
+  if (!id || opts.body !== undefined)
+    throw Error(
+      '请提供任务编号，或使用 --type technical --create-issue <标题> --body <说明>',
+    )
+  return startBranch(id, opts)
+}
+function startBranch(id: string, opts: Options, issueUrl?: string) {
   idSchema.parse(id)
   const c = config(),
     known = entries(),
@@ -56,9 +87,12 @@ export function start(id: string, opts: Options) {
       (opts.current && prev.branch !== branch()))
   )
     throw Error('已有同 ID 任务 ' + prev.branch)
-  const result = switchTask(id, opts, prev?.branch)
-  if (known.some((t) => t.branch === result.name && t.id !== id))
-    throw Error('分支已关联其他任务')
+  const result = switchTask(
+    id,
+    opts,
+    prev?.branch,
+    known.filter((t) => t.id !== id).map((t) => t.branch),
+  )
   const from = opts.localBase ?? c.git.remote + '/' + c.git.base
   const base =
     optionalGit('merge-base', from, 'HEAD') || optionalGit('rev-parse', 'HEAD')
@@ -67,6 +101,7 @@ export function start(id: string, opts: Options) {
     task.parse({
       id,
       type: opts.type ?? 'feature',
+      issueUrl,
       branch: result.name,
       base: from,
       revision: base,

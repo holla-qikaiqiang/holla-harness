@@ -1,3 +1,4 @@
+import { describeTargets } from '../git/environments.js'
 import { personal, scope } from '../config/scope.js'
 import { existsSync, readdirSync, renameSync } from 'node:fs'
 import { stringify } from 'yaml'
@@ -44,6 +45,7 @@ type Flags = {
   app?: string
   base?: string
   test?: string
+  preproduction?: string
   claude?: boolean
   figma?: boolean
   playwright?: boolean
@@ -72,12 +74,18 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     )
   if (!app && choices.length > 1 && !opts.dryRun)
     throw Error('请用 --app 选择应用或根目录 .，候选 ' + choices.join(', '))
-  const detected = detect(app ?? choices[0] ?? '.')
+  const detected = detect(app ?? choices[0] ?? '.', opts.base)
   const c = previous ?? detected.config
   if (previous) c.project.stack = detected.config.project.stack
   if (!previous) {
-    if (opts.base) c.git.base = c.git.environments.production = opts.base
-    if (opts.test) c.git.environments.test = opts.test
+    if (opts.test === 'beta' && c.git.environments.production === 'main') {
+      c.git.environments.test = null
+      c.git.environments.preproduction = 'beta'
+    } else if (opts.test)
+      c.git.environments.test = opts.test === '-' ? null : opts.test
+    if (opts.preproduction)
+      c.git.environments.preproduction =
+        opts.preproduction === '-' ? null : opts.preproduction
     if (ask) {
       prompt.log.info(stringify(detected))
       for (const key of personal
@@ -96,14 +104,17 @@ export async function init(opts: Flags, sync = false, interactive = false) {
           placeholder: c.git.base,
         }),
       )
-      c.git.environments.test = selected(
-        await prompt.text({
-          message: '提测分支（- 表示无）',
-          defaultValue: c.git.environments.test ?? '-',
-          placeholder: c.git.environments.test ?? '-',
-        }),
-      )
-      if (c.git.environments.test === '-') c.git.environments.test = null
+      for (const key of ['test', 'preproduction'] as const) {
+        const value = c.git.environments[key] ?? '-'
+        const input = selected(
+          await prompt.text({
+            message: (key === 'test' ? '测试' : '预发') + '分支（- 表示无）',
+            defaultValue: value,
+            placeholder: value,
+          }),
+        )
+        c.git.environments[key] = input === '-' ? null : input
+      }
       c.git.environments.production = selected(
         await prompt.text({
           message: '正式分支',
@@ -113,7 +124,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
       )
       c.git.requireIssue = selected(
         await prompt.confirm({
-          message: '必须使用数字 Issue 编号？',
+          message: '业务任务也必须提供数字 Issue 编号？',
           initialValue: c.git.requireIssue,
         }),
       )
@@ -137,7 +148,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     ...c,
     cli: invocation(c),
     protected: protectedRefs(c).join('、'),
-    test: c.git.environments.test ?? '未指定',
+    environmentSummary: describeTargets(c.git.environments),
     ...Object.fromEntries(
       Object.entries(detected)
         .filter(([, v]) => Array.isArray(v))
