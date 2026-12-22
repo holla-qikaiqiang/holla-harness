@@ -112,3 +112,69 @@ test('user install, repeated install, add agents, remove only managed entries', 
   expect(existsSync(join(local.root, 'config.yaml'))).toBe(true)
   expect(git('status', '--porcelain')).toBe('')
 }, 30000)
+
+import { execFileSync } from 'node:child_process'
+import { cpSync } from 'node:fs'
+test('release update validates the asset, keeps old CLI on failure, rolls back offline', () => {
+  const { home, run, bin } = sandbox()
+  const env = {
+    ...process.env,
+    HOME: home,
+    npm_config_cache: process.env.npm_config_cache || join(homedir(), '.npm'),
+    npm_config_offline: 'true',
+    COPYFILE_DISABLE: '1',
+  }
+  const first = run('install')
+  const local = run('init --local', 0, true)
+  const src = join(home, 'bundle')
+  mkdirSync(src)
+  const files = [
+    'dist',
+    'templates',
+    'bootstrap',
+    'skills',
+    'package.json',
+    'package-lock.json',
+  ]
+  for (const f of files) cpSync(f, join(src, f), { recursive: true })
+  const next = '98.10.1'
+  const file = join(src, 'package.json')
+  const manifest = JSON.parse(readFileSync(file, 'utf8'))
+  manifest.version = next
+  writeFileSync(file, JSON.stringify(manifest))
+  execFileSync('tar', ['-czf', join(home, 'asset.tgz'), ...files], {
+    cwd: src,
+    env,
+  })
+  const mock = join(home, 'responses.mjs')
+  writeFileSync(
+    mock,
+    `
+ import {readFileSync} from 'node:fs'
+ import {createHash} from 'node:crypto'
+ const bytes=readFileSync(process.env.HOME+'/asset.tgz')
+ const digest=createHash('sha256').update(bytes).digest('hex')
+ const release={tag_name:'v98.10.1',draft:false,prerelease:false,assets:[{name:'holla-harness.tgz',digest:'sha256:'+digest},{name:'SHA256SUMS'}]}
+ globalThis.fetch=async url=>{
+ if(url.endsWith('SHA256SUMS'))return new Response((process.env.CORRUPT==='1'?'broken':digest)+'  holla-harness.tgz')
+ if(url.endsWith('.tgz'))return new Response(bytes)
+ return Response.json(url.includes('/tags/')?release:[release])
+ }
+ `,
+  )
+  function execute(args: string, corrupt = false) {
+    const r = spawnSync(
+      process.execPath,
+      ['--import', mock, bin, ...args.split(' '), '--json'],
+      { env: { ...env, CORRUPT: corrupt ? '1' : '0' }, encoding: 'utf8' },
+    )
+    expect(r.status, r.stderr + r.stdout).toBe(corrupt ? 1 : 0)
+    return JSON.parse(r.stdout)
+  }
+  expect(execute('update --check').status).toBe('available')
+  expect(execute('update --version 98.10.1', true).error).toContain('SHA-256')
+  expect(run('version', 0, true).installed).toBe(first.version)
+  expect(execute('update --version 98.10.1').version).toBe(next)
+  expect(run('rollback', 0, true).version).toBe(first.version)
+  expect(existsSync(join(local.root, 'config.yaml'))).toBe(true)
+}, 30000)

@@ -13,9 +13,13 @@ import {
   install,
   uninstall,
   update,
+  notice,
+  versions,
+  rollback,
   userDoctor,
   version,
 } from '../user/index.js'
+import { set, settings } from '../user/settings.js'
 import { selectScope } from '../config/scope.js'
 const json = process.argv.includes('--json')
 function print(x: unknown) {
@@ -31,7 +35,11 @@ const cli = new Command()
   .name('holla')
   .description('Holla Harness · 前端研发助手')
   .option('--json', '输出结构化结果')
-  .version(version)
+  // Commander otherwise consumes "update --version <number>" as a global flag.
+  .version(
+    version,
+    process.argv.includes('update') ? '-V, --cli-version' : '-V, --version',
+  )
   .option('--local', '使用个人配置，Harness 文件仅写入用户目录')
   .option('--shared', '使用团队配置')
   .hook('preAction', (_root, action) =>
@@ -67,8 +75,29 @@ cli
   .action((opts) => print(install(opts.agent)))
 cli
   .command('update')
-  .description('更新用户级 Harness 至最新稳定标签')
-  .action(() => print(update()))
+  .description('检查或安装用户级更新')
+  .option('--check', '只检查更新，忽略缓存')
+  .option('--version <number>', '安装指定 Release 版本')
+  .action(async (opts) => {
+    if (opts.check && opts.version)
+      throw Error('检查与指定版本安装不可同时执行')
+    const result = opts.check
+      ? await notice('check')
+      : await update(opts.version)
+    print(result)
+    if (result && 'status' in result && result.status === 'offline')
+      process.exitCode = 1
+  })
+cli.command('version').action(() => print(versions()))
+cli
+  .command('rollback')
+  .description('恢复上一运行时')
+  .action(() => print(rollback()))
+const policy = cli.command('config')
+policy.command('show').action(() => print({ update: settings() }))
+policy
+  .command('set <key> <value>')
+  .action((key, value) => print({ update: set(key, value) }))
 cli
   .command('uninstall')
   .description('卸载用户级运行时与托管入口，保留项目资料')
@@ -76,9 +105,9 @@ cli
 cli
   .command('doctor')
   .option('--user', '检查用户级 CLI 和 Agent 入口')
-  .action((opts) => {
+  .action(async (opts) => {
     const x = opts.user ? userDoctor() : doctor()
-    print(x)
+    print({ ...x, update: await notice('doctor') })
     if (!x.ok) process.exitCode = 1
   })
 cli
@@ -104,7 +133,7 @@ cli
       process.exitCode = x.status === 'incomplete' ? 2 : 1
   })
 cli.command('report').action(() => print(report()))
-cli.command('finish').action(() => {
+cli.command('finish').action(async () => {
   const t = current(),
     c = config()
   const lastRun = report()
@@ -112,6 +141,7 @@ cli.command('finish').action(() => {
     task: t,
     changes: changeList(t),
     lastRun,
+    update: lastRun.status === 'pass' ? await notice('finish') : undefined,
     suggestion:
       lastRun.status !== 'pass'
         ? '检查未通过项并重新执行 verify'

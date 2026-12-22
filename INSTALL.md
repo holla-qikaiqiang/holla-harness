@@ -1,23 +1,30 @@
-# Holla Harness v1.1.0 · 安装到 Agent
+# Holla Harness v1.2.0 · 安装到 Agent
 
 把这段话发给 Codex、Claude Code 或 Cursor。
 
-> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.1.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
+> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
+
+## 已安装用户
+
+升级 v1.1.0 时用原有 `~/.holla-harness/bin/holla update`，不要重新安装项目依赖。新版启用每日检测。只要求检查时使用 v1.2.0 的 `update --check`，需用户主动要求才执行手动升级。详见 [维护说明](docs/updates.md)。
 
 ## 安装
 
 适用于 macOS / Linux，需要 Node.js 22.13+、npm、Git。以下示例为 Codex。Claude Code 把 codex 改为 claude，Cursor 改为 cursor。只注册用户指定的客户端，多个用逗号分隔。
 
-在临时目录从固定版本构建。已有同名非托管目录时保留原状并报告。安装过程无需全局 npm 包，无需修改 PATH。
+在临时目录下载已发布的固定版本并校验 SHA-256。已有同名非托管目录时保留原状并报告。安装过程无需全局 npm 包，无需修改 PATH。
 
 ```bash
 (
   set -eu
   work=$(mktemp -d)
-  git clone --depth 1 --branch v1.1.0 https://github.com/holla-qikaiqiang/holla-harness.git "$work/source"
-  cd "$work/source"
-  npm ci --ignore-scripts --no-audit --no-fund
-  npm run build
+  cd "$work"
+  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.2.0
+  curl -fsSLO "$base/holla-harness.tgz"
+  curl -fsSLO "$base/SHA256SUMS"
+  shasum -a 256 -c SHA256SUMS
+  tar -xzf holla-harness.tgz
+  npm ci --ignore-scripts --omit=dev --legacy-peer-deps --no-audit --no-fund
   node dist/cli/index.js install --agent codex
 )
 ~/.holla-harness/bin/holla doctor --user --json
@@ -41,6 +48,6 @@
 ## 维护
 
 - ~/.holla-harness/bin/holla install --agent claude,cursor 增加其他客户端入口。
-- ~/.holla-harness/bin/holla update 从本仓库获取最新稳定标签并更新本机运行时。
+- ~/.holla-harness/bin/holla update 获取配置通道的最新完整 Release 并更新本机运行时。
 - ~/.holla-harness/bin/holla uninstall 移除所有托管的客户端入口和运行时，保留个人项目数据、团队文件与已有项目依赖。
 - 已使用 v1.0 的项目仍可使用项目本地 CLI。不主动删除已有依赖或锁文件。

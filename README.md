@@ -4,9 +4,13 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.1.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
+
+## 更新已安装的 Agent
+
+v1.1.0 用户执行一次 `~/.holla-harness/bin/holla update` 并重新打开会话。v1.2.0 起，用户级 doctor 和验收通过后的 finish 会检查 GitHub Release，默认每 24 小时一次，有新版时提示。可随时用 `~/.holla-harness/bin/holla update --check` 查询。详见 [更新与回滚](docs/updates.md)。
 
 ## 先跑一个完整示例
 
