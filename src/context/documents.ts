@@ -17,7 +17,8 @@ export function documentChecks() {
 export const services = ['google', 'confluence', 'figma'] as const
 type Service = (typeof services)[number]
 const readers = {
-  google: 'Google Docs 或支持原生文档正文的 Google Drive MCP',
+  google:
+    'Google Workspace MCP 的 get_doc_as_markdown，或其他能读取正文的 Docs / Drive MCP',
   confluence: 'mcp-atlassian 的 confluence_get_page',
   figma: '可读取指定节点的 Figma MCP',
 }
@@ -28,9 +29,11 @@ const recovery = {
     'require_content',
     '仅有元数据，请使用 ' + readers[s],
   ],
-  partial: () => [
+  partial: (s: Service) => [
     'continue_reading',
-    '标记部分读取，核对目标范围、分页和缺失内容',
+    s === 'google'
+      ? '核对指定标签页、表格和评论。历史决策按需补读 include_resolved=true，缺项标为部分读取'
+      : '标记部分读取，核对目标范围、分页和缺失内容',
   ],
   '401': (s: Service) =>
     s === 'confluence'
@@ -44,7 +47,38 @@ const recovery = {
   ],
 }
 
+// The Agent keeps the original call in the session. No email, URL or OAuth
+// response is passed to this process, including on a failed retry.
+const googleAuth = {
+  auth_required: {
+    action: 'reauthorize',
+    retries: 0,
+    guidance:
+      '暂停同账号的读取，引导本人通过 MCP 授权。等用户确认后按 auth_confirmed 处理，不保存授权链接或 state',
+  },
+  auth_confirmed: {
+    action: 'retry_same_account',
+    retries: 1,
+    guidance:
+      '用同一邮箱和原文档、标签页参数重试一次。仍需登录时按 auth_retry_failed 处理',
+  },
+  auth_retry_failed: {
+    action: 'confirm_email',
+    retries: 0,
+    guidance:
+      '停止重试，问用户“你刚才授权用的是哪个邮箱？”不要猜邮箱。若相同则核对回调和连接',
+  },
+}
+
 export function diagnoseDocument(source: string, result: string) {
+  if (
+    source === 'google' &&
+    (result === '401' || Object.hasOwn(googleAuth, result))
+  ) {
+    const key =
+      result === '401' ? 'auth_required' : (result as keyof typeof googleAuth)
+    return { source, result, ...googleAuth[key], sessionAccess: 'unverified' }
+  }
   if (!services.some((x) => x === source) || !Object.hasOwn(recovery, result))
     throw Error('请指定支持的 MCP 来源和结果类别，详见 holla doctor --help')
   const [action, guidance] = recovery[result as keyof typeof recovery](
@@ -54,3 +88,4 @@ export function diagnoseDocument(source: string, result: string) {
 }
 
 export const outcomes = Object.keys(recovery)
+export const googleOutcomes = Object.keys(googleAuth)

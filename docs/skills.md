@@ -2,7 +2,7 @@
 
 用 holla skill list 查看随包分发的指南。用 holla skill show requirement 读取单个指南。按需选择 git、frontend、figma、mock、acceptance、bugfix 或 review。用户无需在全局目录额外安装。
 
-收到链接先用 `holla skill show documents`。Google Docs 使用当前用户支持正文的 Docs 或 Drive MCP，Confluence 使用 mcp-atlassian，Figma 使用 Figma MCP。登录和授权在个人客户端完成。缺少权限时引导授权后重试，禁止切换到浏览器或直连 HTTP 读取。用户主动提供的脱敏导出单列为离线来源。参见[连接步骤](../INSTALL.md#首次读取文档)。
+收到链接、Google Docs ID 或标题先用 `holla skill show documents`。Google Workspace MCP 优先用 get_doc_as_markdown 读取目标标签页、表格与评论，按需追溯已解决讨论。只有标题时先用 search_drive_files 定位。也支持当前用户可读正文的 Docs 或 Drive MCP，Confluence 使用 mcp-atlassian，Figma 使用 Figma MCP。登录和授权在个人客户端完成。缺少权限时引导本人处理，Google 授权后用同一邮箱重试一次，仍需登录时先核对授权邮箱，禁止切换到浏览器或直连 HTTP 读取。用户主动提供的脱敏导出单列为离线来源。参见[连接步骤](../INSTALL.md#首次读取文档)。
 
 只读分析直接返回各来源的读取范围和缺失项。开发任务将脱敏摘要和核实结果写到 requirement.md。团队共享任务中的历史记录不能证明本次会话有权限。
 

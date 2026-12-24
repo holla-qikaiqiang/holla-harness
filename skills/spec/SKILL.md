@@ -39,4 +39,4 @@ description: 为新功能、带 PRD 或技术文档的开发任务生成技术�
 
 在 acceptance.yaml 声明 rules，每项有唯一 id、title、脱敏 source、priority（critical 或 normal）。每个 case 使用 rules 数组引用编号，title 写出可观察结果，复杂情况另写 expected。关键规则至少关联一项，逐个检查边界和反例。业务规则清单列出编号，验收标准引用每条用例，在对应关系章节列出规则与用例。旧任务无 rules 保持原样，主动升级后重新确认。
 
-两处文案、时序或参数冲突时，在 question 中注明各来源、差异、影响和建议，answer 保持 null，收到明确答复后记录决策。确认后按 verify-loop 指南记录实现和复查。
+Google Docs 的正文与表格不一致时，先按 documents 补查评审回复和已解决评论。明确的最新决议写入规则来源和差异摘要。仍有冲突或会改变已批准决策时，在 question 中注明各来源、差异、影响和建议，answer 保持 null，收到明确答复后记录决策。确认后按 verify-loop 指南记录实现和复查。

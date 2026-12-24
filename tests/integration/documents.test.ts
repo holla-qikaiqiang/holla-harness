@@ -57,7 +57,12 @@ test('Google OAuth recovery uses only status and leaves the project untouched', 
   )
   expect(advice.action).toBe('reauthorize')
   expect(JSON.stringify(advice)).not.toContain('private-')
-  expect((await read(target)).body).toBe('private-content')
+  expect(advice.retries).toBe(0)
+  const retry = run('doctor --mcp google --result auth_confirmed')
+  expect(retry.action).toBe('retry_same_account')
+  for (let i = 0; i < retry.retries; i++)
+    expect((await read(target)).body).toBe('private-content')
+  expect(read.mock.calls).toEqual([[target], [target]])
   expect(
     run('doctor --user', 1, {
       HOME: mkdtempSync(join(tmpdir(), 'holla-google-')),
@@ -110,3 +115,59 @@ test('two Agent sessions share a project without sharing MCP state', async () =>
   expect(readFileSync(first.file, 'utf8')).toBe('private-a')
   expect(readFileSync(second.file, 'utf8')).toBe('private-b')
 })
+
+test('Workspace guide ships a usable Markdown request with tab, inline comments and private file output', () => {
+  const { run, git, get } = project()
+  const guide = run('skill show documents')
+  const example = JSON.parse(guide.split('```json\n')[1].split('```')[0])
+  expect(example).toEqual({
+    user_google_email: expect.stringContaining('邮箱'),
+    document_id: expect.stringContaining('?tab=<TAB_ID>'),
+    include_comments: true,
+    comment_mode: 'inline',
+    include_resolved: false,
+    suggestions_view_mode: 'DEFAULT_FOR_CURRENT_ACCESS',
+    write_to_file: true,
+  })
+  for (const keyword of [
+    'GetDynamicTools',
+    'user-google-workspace',
+    'schema',
+    'search_drive_files',
+    'inspect_doc_structure',
+    'tab_id',
+    'include_resolved=true',
+    'ACTION REQUIRED: Google Authentication Needed',
+    '部分读取',
+  ])
+    expect(guide).toContain(keyword)
+  expect(git('status', '--porcelain')).toBe('')
+  run('init')
+  expect(get('AGENTS.md')).toContain('get_doc_as_markdown')
+  expect(get('AGENTS.md')).toContain('标题')
+  expect(run('sync').changes).toEqual([])
+})
+test('Workspace OAuth recovery advises only one retry and then requires email confirmation', () => {
+  const { run, git } = project()
+  const diagnose = (event: string) =>
+    run('doctor --mcp google --result ' + event)
+  const pause = diagnose('auth_required')
+  expect(pause).toMatchObject({ action: 'reauthorize', retries: 0 })
+  expect(diagnose('401')).toEqual({ ...pause, result: '401' })
+  expect(diagnose('auth_confirmed')).toMatchObject({
+    action: 'retry_same_account',
+    retries: 1,
+  })
+  const stop = diagnose('auth_retry_failed')
+  expect(stop).toMatchObject({
+    action: 'confirm_email',
+    retries: 0,
+    sessionAccess: 'unverified',
+  })
+  expect(stop.guidance).toContain('你刚才授权用的是哪个邮箱')
+  expect(
+    run('doctor --mcp confluence --result auth_confirmed', 1).error,
+  ).toBeTruthy()
+  expect(diagnose('403').action).toBe('request_access')
+  expect(git('status', '--porcelain')).toBe('')
+}, 15000)

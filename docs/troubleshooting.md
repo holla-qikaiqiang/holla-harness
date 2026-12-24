@@ -16,3 +16,17 @@
 项目和用户级 doctor 只核对本机状态。需要根据当前会话的失败结果获取处理建议时，可在任意目录运行 `holla doctor --mcp confluence --result 403 --json`。命令只解释给定类别，无需传入地址、账号、文档或报错正文。退出码 0 表示成功给出建议，读取权限仍由 Agent 验证。
 
 来源支持 google、confluence 和 figma。未连接用 missing，已配置但会话不可用用 unavailable，仅有元数据用 metadata，截断用 partial，网络或证书问题用 network。401、403、404 分别核对登录、访问权限和目标地址。详见[个人授权和恢复指南](../skills/documents/SKILL.md)。
+
+### Google Workspace MCP 读取 PRD
+
+直接发“用 Holla Harness 读取这个 Google Docs，核对文案表和评审结论”，附文档链接、ID 或标题。已连接且账号明确时无需再提供邮箱。多个标签页可直接复制带 `?tab=t.0` 的链接。完整规则见 [documents 指南](../skills/documents/SKILL.md)。
+
+| 情况 | Agent 处理 |
+|---|---|
+| 只找到搜索结果或纯文本 | 发现当前客户端的 Google Workspace 工具，核对 get_doc_as_markdown 的参数。缺少表格或评论时标明读取范围。 |
+| 需要 Google 授权 | 用 auth_required 获取提示，暂停读取。本人通过 MCP 提供的授权入口登录，等待本地回调完成。 |
+| 用户确认授权 | 用 auth_confirmed 获取提示，原邮箱、原文档、原标签页仅重试一次。 |
+| 重试仍要求登录 | 用 auth_retry_failed 获取提示，停止重试并核对实际授权邮箱。若一致，检查 MCP 连接和本地回调服务，部分部署使用 localhost:8000，以实际配置为准。 |
+| 能读其他文档但这份报 403 | 核对目标文档的共享权限和 MCP 所需的授权范围，不尝试其他账号。 |
+
+`holla doctor --mcp google --result auth_retry_failed --json` 仅提供诊断建议。重试次数由当前 Agent 跟踪，CLI 不保存登录状态。排错时不传邮箱、文档内容、授权链接、state 或验证码。

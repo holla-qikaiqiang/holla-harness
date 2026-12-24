@@ -6,6 +6,7 @@ import { context, doctor } from '../context/index.js'
 import {
   diagnoseDocument,
   documentChecks,
+  googleOutcomes,
   outcomes,
   services,
 } from '../context/documents.js'
@@ -130,7 +131,13 @@ cli
   .command('doctor')
   .option('--user', '检查用户级 CLI 和 Agent 入口')
   .option('--mcp <source>', '解释会话读取失败，来源 ' + services.join(' | '))
-  .option('--result <category>', '仅传类别 ' + outcomes.join(' | '))
+  .option(
+    '--result <category>',
+    '仅传类别 ' +
+      outcomes.join(' | ') +
+      '。Google 另支持 ' +
+      googleOutcomes.join(' | '),
+  )
   .action(async (opts) => {
     if (opts.mcp !== undefined || opts.result !== undefined) {
       if (opts.user) throw Error('请单独运行 MCP 诊断')
