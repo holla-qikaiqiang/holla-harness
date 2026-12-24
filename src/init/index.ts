@@ -15,7 +15,7 @@ import {
   schema,
 } from '../config/index.js'
 import { detect, apps } from '../detector/index.js'
-import { optionalGit } from '../git/command.js'
+import { branch, optionalGit, rootCheck } from '../git/command.js'
 
 export function managed(old: string, body: string, comment = false) {
   const marker = (name: string) =>
@@ -40,6 +40,7 @@ export function managed(old: string, body: string, comment = false) {
   )
 }
 type Flags = {
+  automatic?: boolean
   dryRun?: boolean
   yes?: boolean
   app?: string
@@ -50,6 +51,33 @@ type Flags = {
   figma?: boolean
   playwright?: boolean
   acceptConflicts?: boolean
+}
+export type ProjectOptions = Pick<Flags, 'app' | 'base'>
+
+// Shared by the Agent preflight and direct CLI starts. Never sync an existing
+// project here: even its managed context can contain pending edits.
+export async function prepareProject({ app, base }: ProjectOptions) {
+  rootCheck()
+  const existing = existsSync(local(configFile))
+  if (!existing) {
+    if (!personal)
+      throw Error(
+        '团队配置不存在。请移除 --shared 使用个人模式，或明确执行 holla init --shared',
+      )
+    if (!branch() || !optionalGit('rev-parse', '--verify', 'HEAD'))
+      throw Error('请在有提交的本地分支上开始开发')
+  }
+  const c = existing
+    ? config()
+    : (await init({ app, base, automatic: true })).config
+  if ((app && app !== c.project.app) || (base && base !== c.git.base))
+    throw Error('目标与已有配置不一致，请先核对应用和开发基线')
+  return {
+    ...scope(),
+    initialized: !existing,
+    app: c.project.app,
+    base: c.git.base,
+  }
 }
 function selected<T>(value: T): Exclude<T, symbol> {
   if (typeof value === 'symbol') throw Error('已取消，未写入')
@@ -79,6 +107,10 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     opts.base,
     previous?.conventions,
   )
+  if (opts.automatic && !detected.baseResolved)
+    throw Error(
+      '开发基线不明确，请用 --base 指定，已有分支 ' + detected.refs.join(', '),
+    )
   const c = previous ?? detected.config
   if (previous) c.project.stack = detected.config.project.stack
   if (!previous) {

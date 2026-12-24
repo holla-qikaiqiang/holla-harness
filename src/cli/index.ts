@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander'
 import { parse, stringify } from 'yaml'
-import { init } from '../init/index.js'
+import { init, prepareProject } from '../init/index.js'
 import { context, doctor } from '../context/index.js'
 import {
   diagnoseDocument,
@@ -72,7 +72,7 @@ const cli = new Command()
   .exitOverride()
 cli
   .command('init')
-  .description('初始化当前项目')
+  .description('默认初始化个人配置，团队初始化须加 --shared')
   .option('--dry-run')
   .option('-y, --yes')
   .option('--app <path>')
@@ -86,6 +86,12 @@ cli
   .action(async (opts) => {
     print(await init(opts, false, !!process.stdin.isTTY && !json))
   })
+cli
+  .command('prepare')
+  .description('开发前复用团队或个人配置，首次使用自动初始化个人配置')
+  .option('--app <path>', '指定目标应用')
+  .option('--base <branch>', '指定开发基线')
+  .action(async (opts) => print(await prepareProject(opts)))
 cli
   .command('sync')
   .description('同步托管区块，保留项目配置')
@@ -149,6 +155,8 @@ cli
   })
 cli
   .command('start [id]')
+  .option('--app <path>', '首次开发指定目标应用')
+  .option('--base <branch>', '首次开发指定项目基线')
   .option(
     '--type <type>',
     'feature | technical | ui | bugfix | hotfix | refactor',
@@ -159,7 +167,7 @@ cli
   .option('--current')
   .option('--spec', '启用系分确认，feature 默认启用')
   .option('--local-base <branch>')
-  .action((id, o) => print(start(id, o)))
+  .action(async (id, o) => print(await start(id, o)))
 cli.command('status').action(() => print(status()))
 const spec = cli.command('spec')
 spec.command('init').action(() => print(enableSpec()))

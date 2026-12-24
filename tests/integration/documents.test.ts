@@ -73,7 +73,7 @@ test('Google OAuth recovery uses only status and leaves the project untouched', 
 
 test('two Agent sessions share a project without sharing MCP state', async () => {
   const { run, git, get, commit } = project()
-  run('init')
+  run('init --shared')
   commit()
   const config = get('.harness/config.yaml')
   const session = (name: string) => {
@@ -142,7 +142,7 @@ test('Workspace guide ships a usable Markdown request with tab, inline comments 
   ])
     expect(guide).toContain(keyword)
   expect(git('status', '--porcelain')).toBe('')
-  run('init')
+  run('init --shared')
   expect(get('AGENTS.md')).toContain('get_doc_as_markdown')
   expect(get('AGENTS.md')).toContain('标题')
   expect(run('sync').changes).toEqual([])

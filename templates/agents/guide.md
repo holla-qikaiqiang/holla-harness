@@ -9,7 +9,7 @@
 系分、编码和评审前读取 `.harness/context/conventions.md` 和 `{{cli}} skill show coding`。优先复用已有能力，按项目约定编写清晰易读的代码。
 
 ### 工作流
-- 问答、评审和只读分析不用创建任务或切换分支。
+- 问答、评审和只读分析不初始化、不创建任务、不切换分支。用户直接要求开发、修复或重构时主动遵循以下流程，无需点名 Harness。沿用现有团队配置，禁止重复初始化。
 - 收到 Google Docs 的链接、ID 或标题，或 Confluence{{#if features.figma}} 或 Figma{{/if}} 链接先读 `{{cli}} skill show documents`，只用当前用户的对应 MCP。Google Workspace MCP 优先用 get_doc_as_markdown 读取正文、表格和评论。本人授权后用原邮箱只重试一次，仍需登录就核对邮箱。禁止改用浏览器、HTTP 或其他账号读取。
 - 明确开发请求先执行 `{{cli}} doctor`，再用 `{{cli}} skill show git` 确认分支策略。若 update.notify 为 true，简述可用版本与变化，待用户确认后再手动升级。
 - `{{cli}} start <id> --type <feature|ui|bugfix|hotfix|refactor> --slug <短名>` 创建或恢复任务。分支受项目生成器管理时，先按项目指引生成，再用 --current 登记。

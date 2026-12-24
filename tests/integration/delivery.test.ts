@@ -17,7 +17,7 @@ test('scoped project conventions, confirmed constraints and optional context sur
   put('apps/store/src/room.ts', 'const socket = new WebSocket()')
   put('apps/other/package.json', '{}')
   put('apps/other/src/view.tsx', 'useTranslation()')
-  const { config, detected } = run('init --app apps/store')
+  const { config, detected } = run('init --shared --app apps/store')
   const signals = detected.conventions.items
   expect(signals.i18n.status).toBe('candidate')
   expect(signals.i18n.evidence.join()).not.toContain('other')
@@ -42,7 +42,7 @@ test('scoped project conventions, confirmed constraints and optional context sur
 test('release scan limits line matches to additions without exposing source or attributing authors', () => {
   const { run, put, get, git, commit } = project()
   put('src/app.ts', 'console.log("unchanged")\nuseTranslation()\n')
-  const { config } = run('init')
+  const { config } = run('init --shared')
   expect(run('context').context.join()).not.toContain('styling.md')
   put(
     '.harness/config.yaml',
@@ -79,7 +79,7 @@ test('release scan limits line matches to additions without exposing source or a
 function setup() {
   const p = project()
   p.put('src/main.ts', 'const name="demo"')
-  p.run('init')
+  p.run('init --shared')
   p.commit()
   const { path } = p.run('start sample --local-base stable')
   const doc = {
@@ -193,7 +193,7 @@ test('React real-only manual case cannot pass in Mock, code changes invalidate J
     '{"dependencies":{"react":"18","react-i18next":"1"},"scripts":{"codegen":"node generate.js"}}',
   )
   put('src/Button.tsx', 'const { t } = useTranslation()')
-  const { detected } = run('init')
+  const { detected } = run('init --shared')
   expect(detected.conventions.items.i18n.evidence.join()).toContain(
     'useTranslation',
   )

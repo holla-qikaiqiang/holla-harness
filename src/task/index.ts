@@ -32,6 +32,7 @@ import {
 } from '../traceability/index.js'
 import { initSpec, needsSpec, specStatus } from '../spec/index.js'
 import { createIssue } from '../git/issue.js'
+import { prepareProject, type ProjectOptions } from '../init/index.js'
 import { semanticSlug, switchTask, type Options } from '../git/index.js'
 
 const task = z.object({
@@ -62,18 +63,19 @@ export function current() {
     throw Error('请先运行 holla start 建立或恢复当前任务')
   return active
 }
-export function start(
+export async function start(
   id: string | undefined,
-  opts: Options & { createIssue?: string; body?: string },
+  opts: Options & ProjectOptions & { createIssue?: string; body?: string },
 ) {
   if (opts.createIssue !== undefined) {
     if (opts.type !== 'technical' || id || opts.current || opts.slug)
       throw Error(
         '新建 Issue 仅适用于 --type technical，不要同时指定编号、当前分支或短名',
       )
+    const project = await prepareProject(opts)
     const issue = createIssue(opts.createIssue, opts.body ?? '')
     try {
-      return startBranch(issue.number, opts, issue.link)
+      return { ...project, ...startBranch(issue.number, opts, issue.link) }
     } catch (e) {
       throw Error(
         '已创建 ' +
@@ -89,7 +91,10 @@ export function start(
     throw Error(
       '请提供任务编号，或使用 --type technical --create-issue <标题> --body <说明>',
     )
-  return startBranch(id, opts)
+  idSchema.parse(id)
+  taskType.parse(opts.type ?? 'feature')
+  const project = await prepareProject(opts)
+  return { ...project, ...startBranch(id, opts) }
 }
 function startBranch(id: string, opts: Options, issueUrl?: string) {
   idSchema.parse(id)

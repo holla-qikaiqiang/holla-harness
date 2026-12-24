@@ -1,8 +1,9 @@
 # 任务与分支
 
-先确认配置已合入基线。以下 holla 指 ~/.holla-harness/bin/holla 或项目锁定的 CLI。
+个人模式可以从未初始化的项目直接开始。团队模式先确认配置已合入基线。以下 holla 指 ~/.holla-harness/bin/holla 或项目锁定的 CLI。
 
 ```bash
+holla prepare --json
 holla doctor
 holla start PROFILE-001 --type feature --slug edit-profile
 holla status

@@ -1,8 +1,8 @@
-# Holla Harness v1.4.1 · 安装到 Agent
+# Holla Harness v1.5.0 · 安装到 Agent
 
 把这段话发给 Codex、Claude Code 或 Cursor。
 
-> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.4.1/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
+> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.5.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
 
 ## 已安装用户
 
@@ -19,7 +19,7 @@
   set -eu
   work=$(mktemp -d)
   cd "$work"
-  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.4.1
+  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.5.0
   curl -fsSLO "$base/holla-harness.tgz"
   curl -fsSLO "$base/SHA256SUMS"
   shasum -a 256 -c SHA256SUMS
@@ -45,15 +45,17 @@
 
 ## 使用
 
-打开前端项目，让 Agent “用 Holla Harness 以个人模式初始化当前项目，核对分支策略”。手动操作时从项目根目录执行以下命令。
+打开前端 Git 项目，新开会话后可以直接说“帮我开发编辑个人资料功能，先确认系分”。Agent 加载 Skill 后自动准备项目、核对分支并开始任务。若客户端未自动匹配，明确说“用 Holla Harness 继续”。无需手动初始化。只读提问、文档阅读和代码评审不会触发准备流程。
+
+如需手动验证首次接入，在项目根目录执行下方命令。prepare 只在缺少配置时创建个人资料，不切换分支。
 
 ```bash
-~/.holla-harness/bin/holla init --local
-~/.holla-harness/bin/holla context --local --json
+~/.holla-harness/bin/holla prepare --json
+~/.holla-harness/bin/holla context --json
 ~/.holla-harness/bin/holla doctor --local
 ```
 
-用户级安装不修改业务项目依赖。个人初始化使用 ~/.holla-harness/projects 下按项目真实路径区分的目录。团队要共享指引时，在项目根目录改用 init --shared，先加 --dry-run 预览。两种模式都存在时，后续命令默认读取团队配置，个人模式加 --local。init 不带选项沿用 v1.0 的团队模式。
+用户级安装不修改业务项目依赖。个人初始化使用 ~/.holla-harness/projects 下按项目真实路径区分的目录。团队要共享指引时，在项目根目录改用 init --shared，先加 --dry-run 预览。两种模式都存在时，后续命令默认读取团队配置，个人模式加 --local。从 v1.5.0 起，单独运行 init 默认个人模式，团队初始化脚本应显式添加 --shared。
 
 ## 维护
 

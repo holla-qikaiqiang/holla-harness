@@ -20,12 +20,12 @@ export function selectScope(
 ) {
   if (options.local && options.shared)
     throw Error('--local 和 --shared 不能同时使用')
+  // Only an explicit init --shared may scaffold files in the repository.
+  // Other commands reuse a checked-in team config before the personal one.
   personal =
     !!options.local ||
     (!options.shared &&
-      command !== 'init' &&
-      !existsSync('.harness/config.yaml') &&
-      existsSync(join(privateRoot, 'config.yaml')))
+      (command === 'init' || !existsSync('.harness/config.yaml')))
 }
 export function scope() {
   return {

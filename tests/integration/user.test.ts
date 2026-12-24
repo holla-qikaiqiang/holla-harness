@@ -111,7 +111,21 @@ test('user install, repeated install, add agents, remove only managed entries', 
     ok: true,
     documents: { guideInstalled: true, sessionAccess: 'unverified' },
   })
-  const local = run('init --local', 0, true)
+  for (const dir of ['.agents', '.claude', '.cursor']) {
+    const guide = readFileSync(
+      join(home, dir, 'skills/holla-harness/SKILL.md'),
+      'utf8',
+    )
+    expect(guide).toContain('帮我开发这个需求')
+    expect(guide).toContain('prepare --json')
+  }
+  const local = run('prepare', 0, true)
+  expect(local).toMatchObject({ scope: 'local', initialized: true })
+  expect(run('start edit-profile --local-base main', 0, true)).toMatchObject({
+    initialized: false,
+    scope: 'local',
+    spec: { allowed: false },
+  })
   expect(run('skill list', 0, true)).toEqual(
     expect.arrayContaining(['documents', 'release-check', 'verify-loop']),
   )

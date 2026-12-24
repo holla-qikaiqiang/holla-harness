@@ -1,6 +1,6 @@
 {
   "name": "@holla-world/harness",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Holla frontend project initialization, task branches and evidence-based acceptance",
   "license": "UNLICENSED",
   "publishConfig": {

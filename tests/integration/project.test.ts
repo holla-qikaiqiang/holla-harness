@@ -9,13 +9,13 @@ test('Vue preview and idempotent managed files', () => {
   put('AGENTS.md', 'existing rules\n')
   put('CLAUDE.md', 'keep\n')
   const before = git('status', '--porcelain')
-  const dry = run('init --dry-run')
+  const dry = run('init --shared --dry-run')
   expect(dry.config.project.stack).toContain('vue')
   expect(git('status', '--porcelain')).toBe(before)
-  run('init')
+  run('init --shared')
   expect(get('AGENTS.md')).toMatch(/^existing rules/)
   expect(get('CLAUDE.md')).toContain('@AGENTS.md')
-  expect(run('init').changes).toEqual([])
+  expect(run('init --shared').changes).toEqual([])
   put('.harness/context/api.md', get('.harness/context/api.md') + 'user\n')
   expect(run('sync').changes).toEqual([])
   expect(get('.harness/context/api.md')).toContain('user')
@@ -25,8 +25,8 @@ test('Vue preview and idempotent managed files', () => {
 test('existing rules require explicit resolution', () => {
   const { run, put, get } = project()
   put('AGENTS.md', '禁止创建分支')
-  expect(run('init', 1).error).toContain('核对')
-  run('init --accept-conflicts --no-claude')
+  expect(run('init --shared', 1).error).toContain('核对')
+  run('init --shared --accept-conflicts --no-claude')
   expect(get('AGENTS.md')).toContain('禁止创建分支')
 })
 test('coding guide discovers only reusable directories in the selected app and root, sync keeps project rules', () => {
@@ -40,7 +40,7 @@ test('coding guide discovers only reusable directories in the selected app and r
   put('apps/web/utils', 'file, not a directory')
   put('utils/format.ts', '')
   const path = '.harness/context/conventions.md'
-  run('init --app apps/web')
+  run('init --shared --app apps/web')
   expect(run('context').facts.logicDirs).toEqual([
     'apps/web/src/hooks',
     'utils',
@@ -63,8 +63,8 @@ test('Nuxt workspace app and CI rules', () => {
   put('sites/a/package.json', '{"dependencies":{"nuxt":"^4","@vant/nuxt":"1"}}')
   put('sites/b/package.json', '{}')
   put('.github/workflows/test.yml', 'on: {push: {branches: [stable,dev]}}')
-  expect(run('init', 1).error).toContain('--app')
-  const x = run('init --app sites/a')
+  expect(run('init --shared', 1).error).toContain('--app')
+  const x = run('init --shared --app sites/a')
   expect(x.config.project).toMatchObject({
     manager: 'pnpm',
     monorepo: true,
@@ -76,7 +76,7 @@ test('Nuxt workspace app and CI rules', () => {
 test('main beta uses semantic branches even with historical issue branches', () => {
   const { run, git, commit } = project('main')
   for (const name of ['beta', 'issue2', 'issue3', 'issue4']) git('branch', name)
-  const { config } = run('init')
+  const { config } = run('init --shared')
   expect(config.git.environments).toEqual({
     test: null,
     preproduction: 'beta',
@@ -92,7 +92,7 @@ test('main beta uses semantic branches even with historical issue branches', () 
 test('remote branch tracking, clean switch, local resume, ignored private artifacts', () => {
   const { git, run, commit, put, get } = project()
   git('branch', 'dev')
-  run('init')
+  run('init --shared')
   commit()
   const remote = mkdtempSync(join(tmpdir(), 'holla-remote-'))
   git('init', '--bare', '-q', '-b', 'stable', remote)
@@ -122,7 +122,7 @@ test('script failure and missing case remain visible, raw material excluded', ()
     'package.json',
     JSON.stringify({ scripts: { build: 'node -e "process.exit(7)"' } }),
   )
-  run('init')
+  run('init --shared')
   commit()
   run('start UI --type ui --local-base stable')
   put('.harness/local/UI/raw/prd.md', 'sensitive-test-123')
@@ -144,7 +144,7 @@ test('script failure and missing case remain visible, raw material excluded', ()
 }, 15000)
 test('empty checks never pass, new requirements track coverage', () => {
   const { run, commit, get } = project()
-  run('init')
+  run('init --shared')
   expect(run('doctor').integrations).toContain('Figma')
   commit()
   run('start TASK --type bugfix --local-base stable')
@@ -160,13 +160,13 @@ test('business environments include only real preonline refs, independent of def
     '.github/workflows/deploy.yml',
     'on: {push: {branches: [stable,dev,preonline]}}',
   )
-  expect(run('init --dry-run').config.git.environments).toEqual({
+  expect(run('init --shared --dry-run').config.git.environments).toEqual({
     test: 'dev',
     preproduction: null,
     production: 'stable',
   })
   git('update-ref', 'refs/remotes/origin/preonline', 'HEAD')
-  const { config } = run('init')
+  const { config } = run('init --shared')
   expect(config.git.base).toBe('stable')
   expect(config.git.environments).toEqual({
     test: 'dev',
@@ -195,7 +195,7 @@ test('business environments include only real preonline refs, independent of def
 }, 20000)
 test('legacy main/beta config keeps file content and corrects runtime targets', () => {
   const { run, put, get } = project('main')
-  const { config } = run('init')
+  const { config } = run('init --shared')
   config.git.environments = { test: 'beta', production: 'main' }
   config.git.requireIssue = true
   delete config.git.branches.technical
@@ -217,7 +217,7 @@ test('legacy main/beta config keeps file content and corrects runtime targets', 
 test('technical tasks reuse a GitHub number without creating an issue', () => {
   const { git, run, commit } = project('main')
   git('branch', 'beta')
-  run('init')
+  run('init --shared')
   commit()
   expect(run('start ABC --type technical', 1).error).toContain('GitHub Issue')
   expect(run('start 72 --type technical --local-base main').task.branch).toBe(
@@ -232,7 +232,7 @@ test('technical tasks reuse a GitHub number without creating an issue', () => {
 test('explicit issue creation uses the configured GitHub repo and its returned number', () => {
   const { git, run, put, commit, cwd, get } = project()
   git('remote', 'add', 'origin', 'git@github.com:example/demo.git')
-  run('init')
+  run('init --shared')
   put(
     'bin/gh',
     `#!/bin/sh
@@ -263,7 +263,7 @@ echo "https://github.com/example/demo/issues/123"
 test('when checkout fails after issue creation, return the existing issue for recovery', () => {
   const { git, run, put, commit, cwd } = project()
   git('remote', 'add', 'origin', 'https://github.com/example/demo.git')
-  run('init')
+  run('init --shared')
   put('bin/gh', '#!/bin/sh\necho "https://github.com/example/demo/issues/92"\n')
   chmodSync(join(cwd, 'bin/gh'), 0o755)
   commit()

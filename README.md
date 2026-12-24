@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.4.1/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.5.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
@@ -28,10 +28,13 @@ npm run demo
 
 ## 在自己的项目接入
 
-安装后新开会话，输入“用 Holla Harness 在当前项目做个人初始化”。需要将团队指引提交给同事时，明确选择团队模式。两种方式都不修改业务项目依赖。
+安装后在前端项目中打开新会话，直接说“帮我开发编辑个人资料功能，PRD 和设计稿见下方链接”。Agent 加载 Skill 后先复用团队配置，其次复用个人配置。新项目自动完成个人初始化，再按项目约定开始任务。目标应用或基线有歧义时先核实。新功能仍需确认最终系分。只读提问和文档阅读不会触发初始化。
+
+客户端未自动匹配 Skill 时可补一句“用 Holla Harness 继续”。需要自己检查项目接入状态或为团队生成指引时，可在 Git 根目录操作。
 
 ```bash
-~/.holla-harness/bin/holla init --local
+# 准备开发，缺少配置时自动创建个人配置
+~/.holla-harness/bin/holla prepare --json
 # 或预览团队共享模式
 ~/.holla-harness/bin/holla init --shared --dry-run
 ```
@@ -39,6 +42,8 @@ npm run demo
 > 开发 PROFILE-001 编辑个人资料。PRD、Confluence 技术文档和 Figma 见下方链接。按项目规则创建分支，优先用 Mock 验收，给我报告和待确认项。
 
 也可直接让 Agent 只读分析资料，无需建分支。v1.3.0 起，Agent 按[文档指南](skills/documents/SKILL.md)使用本人的 Google Docs / Drive、Confluence 或 Figma MCP。首次连接请按[个人授权说明](INSTALL.md#首次读取文档)操作。团队共享规则由负责人审阅 `holla sync --shared --dry-run` 后同步。
+
+v1.5.0 起，单独的 `holla init` 默认个人模式。原先用裸命令生成团队文件的脚本请改为 `holla init --shared`。已有团队配置无需重新初始化。
 
 ### 开发前先确认系分
 

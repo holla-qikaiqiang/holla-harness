@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 
 function feature() {
   const p = project()
-  p.run('init')
+  p.run('init --shared')
   p.commit()
   const start = p.run('start LIVE-MASK-BAN --local-base stable')
   expect(start.task.branch).toBe('feature/live-mask-ban')
@@ -125,7 +125,7 @@ test('optional tasks can enable spec in personal mode and cannot drop the flag o
 
 test('legacy preset migrates independently, preserving custom templates and file', () => {
   const { run, get, put, commit } = project()
-  const c = run('init').config
+  const c = run('init --shared').config
   c.git.branches.feature = 'feature/{id}-{slug}'
   c.git.branches.bugfix = 'custom/{id}'
   const original = JSON.stringify(c)
@@ -141,7 +141,7 @@ test('legacy preset migrates independently, preserving custom templates and file
 
 test('rename preserves staged and unstaged changes, remote tracking and original evidence', () => {
   const { run, git, commit, put, get } = project()
-  run('init')
+  run('init --shared')
   commit()
   const old = 'feature/LIVE-MASK-BAN-live-mask-ban'
   git('switch', '-qc', old)

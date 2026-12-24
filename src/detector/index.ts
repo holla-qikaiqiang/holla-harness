@@ -172,17 +172,20 @@ export function detect(
   ])
   const business = names.has('stable') && names.has('dev')
   const library = names.has('main') && names.has('beta')
+  const candidates = ['stable', 'main', 'master'].filter((x) =>
+    refs.includes(x),
+  )
+  // A fallback to the current branch is useful for interactive previews but
+  // should never silently pin the first developer's working branch.
+  let inferredBase = defaultRemote
+  if (business && library) {
+    if (!['main', 'stable'].includes(defaultRemote)) inferredBase = ''
+  } else if (business) inferredBase = 'stable'
+  else if (library) inferredBase = 'main'
+  else if (!defaultRemote && candidates.length === 1)
+    inferredBase = candidates[0]
   const base =
-    baseOverride ||
-    (library && (!business || defaultRemote === 'main')
-      ? 'main'
-      : business
-        ? 'stable'
-        : null) ||
-    defaultRemote ||
-    ['stable', 'main', 'master'].find((x) => names.has(x)) ||
-    branch() ||
-    'main'
+    baseOverride || inferredBase || candidates[0] || branch() || 'main'
   const environments = inferTargets(base, names, refs)
   const scripts = Object.keys(p.scripts ?? {})
   const config = schema.parse({
@@ -239,6 +242,7 @@ export function detect(
     ai,
     scripts,
     defaultRemote,
+    baseResolved: !!(baseOverride || inferredBase) && refs.includes(base),
     refs: [...new Set(refs)].slice(0, 50),
   }
 }

@@ -3,7 +3,7 @@ name: git
 description: 在 Holla 项目开始或恢复前端任务时检查基线、命名和项目生成器管理的分支。
 ---
 
-输入为明确的开发请求、任务号和可选简短英文名。运行 holla status 和 holla context，查看 .harness/config.yaml 与 context/git.md。问答和只读检查无需切换分支。
+只读问答和评审不初始化、不创建任务、不切换分支。明确的前端开发任务先在 Git 根目录运行 holla prepare --json，沿用已有团队或个人配置，首次使用自动准备个人模式。已准备过则直接复用返回的 scope 和 root。用对应模式运行 doctor、status 和 context，核对 root 下的 config.yaml 和 context/git.md。仅目标应用或基线仍不明确时才询问，分别用 --app、--base 指定。
 
 - 业务需求用简短英文动宾短语。例如 holla start IM-42 --type feature --slug upgrade-im，分支为 feature/upgrade-im。不带编号可用 holla start upgrade-im。非技术需求不因历史 issue 分支而强制建单。
 - holla start LIVE-MASK-BAN 自动生成 feature/live-mask-ban，禁止拼接编号和短名。带 PRD 或技术文档的非功能任务加 --spec。

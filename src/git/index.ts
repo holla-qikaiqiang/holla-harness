@@ -78,7 +78,8 @@ export function switchTask(
   if (start === name) return { name, mode: 'current' }
   if (changed())
     throw Error(
-      '工作区有未提交修改，请先自行处理，再切换任务。初始化后请先提交项目配置。',
+      '工作区有未提交修改，请先自行处理，再切换任务。' +
+        (personal ? '' : '团队初始化后请先提交项目配置。'),
     )
   if (optionalGit('show-ref', '--verify', '--hash', 'refs/heads/' + name)) {
     ensureTarget('refs/heads/' + name)

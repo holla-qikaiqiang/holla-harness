@@ -2,6 +2,7 @@
 
 | 现象 | 处理 |
 |---|---|
+| 首次开发时提醒缺少项目配置 | 在 Git 根目录运行 holla prepare --json。若 Agent 没有自动匹配，明确说“用 Holla Harness 继续”。只读请求无需运行 prepare。 |
 | doctor 提示缺少浏览器 | 安装 Chrome 或设置 HOLLA_CHROME 指向本机浏览器可执行文件。源码项目也可以 npm run setup。 |
 | 找不到命令 | 在项目根目录安装开发依赖，确认包管理器与项目一致。 |
 | 初始化规则冲突 | 先比较项目原规则和 dry-run 输出，保留人工说明，修正分支配置。 |

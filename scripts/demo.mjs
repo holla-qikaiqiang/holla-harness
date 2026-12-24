@@ -42,7 +42,7 @@ const run = (...args) =>
   JSON.parse(
     execFileSync(
       process.execPath,
-      [cli, ...args, ...(personal ? ['--local'] : []), '--json'],
+      [cli, ...args, personal ? '--local' : '--shared', '--json'],
       {
         cwd,
         encoding: 'utf8',
