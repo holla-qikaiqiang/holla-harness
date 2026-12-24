@@ -36,7 +36,7 @@ function feature() {
     write('spec.md', draft)
     write(
       'acceptance.yaml',
-      'title: Profile\ncases: [{id: AC-01, title: 昵称}]',
+      'title: Profile\nrules: [{id: R1, title: 昵称, source: PRD, priority: critical}]\ncases: [{id: AC-01, title: 保存昵称成功, rules: [R1]}]',
     )
     log()
   }

@@ -1,5 +1,11 @@
 title: {{id}}
-# cases.mjs 的默认导出按 id 提供浏览器用例
+{{#if tracking}}
+# 每条关键规则至少关联一个验收条件。title 写明预期，复杂场景另填 expected。
+# rules:
+#   - { id: R1, title: 保存成功后显示结果, source: 需求第 1 条, priority: critical }
 # cases:
-#   - { id: AC-01, title: 页面加载后显示昵称 }
+#   - { id: AC-01, title: 保存后显示成功提示, rules: [R1] }
+rules: []
+{{/if}}
+# 自动用例放在 cases.mjs。manual 为人工验收，real 要求真实测试环境。
 cases: []

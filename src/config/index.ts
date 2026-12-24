@@ -59,6 +59,12 @@ const ref = z
   .refine((x) => !x.includes('..'))
 export const schema = z.object({
   version: z.literal(1),
+  conventions: z
+    .object({
+      confirmed: z.record(z.string(), z.string().trim().min(1)).optional(),
+      protectedFiles: z.array(z.string().min(1)).optional(),
+    })
+    .optional(),
   project: z.object({
     name: z.string(),
     app: z.string(),

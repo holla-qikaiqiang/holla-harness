@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { Command } from 'commander'
-import { stringify } from 'yaml'
+import { parse, stringify } from 'yaml'
 import { init } from '../init/index.js'
 import { context, doctor } from '../context/index.js'
 import {
@@ -9,20 +9,25 @@ import {
   outcomes,
   services,
 } from '../context/documents.js'
+import { releaseCheck } from '../release-check/index.js'
+import { criteria, recordManual } from '../traceability/index.js'
+import { config, local, read } from '../config/index.js'
 import { specStatus, approveSpec } from '../spec/index.js'
 import {
   start,
   status,
   current,
   changeList,
+  output,
   enableSpec,
+  dir,
+  snapshot,
   renameBranch,
 } from '../task/index.js'
 import { list, show } from '../skills/index.js'
 import { verify } from '../verification/index.js'
 import { report } from '../report/index.js'
 import { describeTargets } from '../git/environments.js'
-import { config } from '../config/index.js'
 
 import {
   install,
@@ -170,16 +175,36 @@ cli
 const skills = cli.command('skill')
 skills.command('list').action(() => print(list()))
 skills.command('show <name>').action((name) => print(show(name)))
+cli.command('release-check').action(() => {
+  const result = releaseCheck()
+  print(result)
+  if (result.blocked) process.exitCode = 1
+})
+cli
+  .command('evidence')
+  .requiredOption('--case <id>')
+  .requiredOption('--result <pass|fail>')
+  .requiredOption('--file <name>')
+  .option('--real')
+  .action((opts) => {
+    const t = current()
+    if (!specStatus(t).allowed) throw Error('请先确认系分')
+    const doc = criteria.parse(
+      parse(read(local(dir(t.id) + '/acceptance.yaml'))),
+    )
+    print(recordManual(t, doc, snapshot(), opts))
+  })
 cli
   .command('verify')
+  .option('--repair', '记录一次自动修复后的完整复查')
   .description('运行项目检查和验收用例')
   .option('--real', '显式使用已配置的测试接口')
   .option('--existing', '使用运行中的测试应用')
   .action(async (opts) => {
     const x = await verify(opts)
     print(x)
-    if (x.status !== 'pass')
-      process.exitCode = x.status === 'incomplete' ? 2 : 1
+    if (!x.deliveryStatus.startsWith('READY'))
+      process.exitCode = x.deliveryStatus === 'INCOMPLETE' ? 2 : 1
   })
 cli.command('report').action(() => print(report()))
 cli.command('finish').action(async () => {
@@ -191,24 +216,36 @@ cli.command('finish').action(async () => {
       task: t,
       spec,
       status: 'blocked',
+      deliveryStatus: 'BLOCKED',
       suggestion: '按 holla skill show spec 完成澄清并取得最终确认',
     })
     process.exitCode = 1
     return
   }
+  if (!read(local(output(t.id) + '/result.json'))) {
+    print({
+      task: t,
+      spec,
+      status: 'incomplete',
+      deliveryStatus: 'INCOMPLETE',
+      suggestion: '尚无验收记录，请执行 verify',
+    })
+    return
+  }
   const lastRun = report()
+  const ready = lastRun.deliveryStatus.startsWith('READY')
   print({
     task: t,
     changes: changeList(t),
     lastRun,
+    deliveryStatus: lastRun.deliveryStatus,
     spec,
     targets: c.git.environments,
-    update: lastRun.status === 'pass' ? await notice('finish') : undefined,
-    suggestion:
-      lastRun.status !== 'pass'
-        ? '检查未通过项并重新执行 verify'
-        : '核对最近验收与当前改动，按项目流程手动提交。' +
-          describeTargets(c.git.environments),
+    update: ready ? await notice('finish') : undefined,
+    suggestion: !ready
+      ? '检查未通过项并重新执行 verify'
+      : '核对最近验收与当前改动，按项目流程手动提交。' +
+        describeTargets(c.git.environments),
     commit:
       (t.type === 'bugfix' || t.type === 'hotfix'
         ? 'fix'

@@ -112,7 +112,9 @@ test('user install, repeated install, add agents, remove only managed entries', 
     documents: { guideInstalled: true, sessionAccess: 'unverified' },
   })
   const local = run('init --local', 0, true)
-  expect(run('skill list', 0, true)).toContain('documents')
+  expect(run('skill list', 0, true)).toEqual(
+    expect.arrayContaining(['documents', 'release-check', 'verify-loop']),
+  )
   expect(run('skill show coding', 0, true)).toEqual(
     readFileSync('skills/coding/SKILL.md', 'utf8'),
   )

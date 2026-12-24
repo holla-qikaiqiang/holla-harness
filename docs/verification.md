@@ -1,0 +1,91 @@
+# 从业务规则到提测报告
+
+开发者可直接说“按 Harness 完成系分、开发和验证，最后给我提测报告”。Agent 负责判断实现语义、运行检查和修复。CLI 核对结构、文件与执行证据，不调用模型，不自动编辑业务代码。下文的 holla 可替换为 `~/.holla-harness/bin/holla`。在 Git 根目录执行，个人模式追加 --local，所有相对路径以 context 返回的 root 为准，代码路径例外。
+
+## 升级
+
+发布后执行 `~/.holla-harness/bin/holla update`，重新打开 Agent 会话。无需重新初始化项目。负责人可先执行 `holla sync --shared --dry-run`，再自行决定是否同步。升级本身不写业务仓库。同步仅更新托管区块，保留手写约定、已有配置和任务。
+
+旧系分的版本算法不变。旧任务无 rules 时保留原验收方式，coverage 为 null。主动升级时补齐规则和新版系分章节，按新 revision 重新确认。新建需系分的任务默认启用规则追踪。
+
+## 识别工程约束
+
+运行 `holla context --json` 查看 facts.conventions.items。init 和 sync 仅在发现线索时新建 i18n、styling 和 integrations 文档。扫描基于依赖名、脚本名、Git 文件列表及目标应用的常见源文件。最多读取约 12 MiB，单文件超过 512 KiB 只检查路径。truncated 表示扫描不完整。候选线索不能证明所有调用点都适用。
+
+- unknown 表示未发现证据。项目不必为此引入依赖。
+- candidate 需核对相邻页面、构建配置或询问项目维护者。
+- confirmed 来自 config.yaml 中的明确说明。配置前先取得依据。以下均为可选示例，protectedFiles 仅用于任何情况下都禁止在任务中变更的路径，正常生成流程会改写的文件应当只做提醒。
+
+```yaml
+conventions:
+  confirmed:
+    i18n: 使用 src/i18n.ts 中的 useTranslation，按团队脚本生成语言包
+    styling: 复用主题变量，按现有断点验证两套布局
+  protectedFiles: [src/vendor/pinned.ts]
+```
+
+## 在确认前设计验收
+
+在 tasks/<任务号>/spec.md 写清关联模块与依赖、业务规则清单、状态与触发、异常与边界、项目约束和规则对应关系。即使上游不在开发范围内，也要检查它对当前功能的限制。冲突、建议和用户决定逐轮记录在 questions.yaml。
+
+```yaml
+title: 自习室提醒
+rules:
+  - { id: R1, title: 进入十秒后才累计, source: 房间协议第1节, priority: critical }
+  - { id: R2, title: 设备断连后停止采样, source: 设备说明第2节, priority: normal }
+cases:
+  - { id: AC-01, title: 准备期结束, expected: 首个有效样本时累计为零, rules: [R1] }
+  - { id: AC-02, title: 拔出设备后不再采样, rules: [R2], manual: true, real: true }
+```
+
+在 acceptance.yaml 中声明规则和用例。每项 title 写明预期，或用 expected 另列。规则优先级默认 normal。每条 critical 规则必须有关联用例。全部已声明用例都参与结论。用 `holla spec check --json` 复核，展示最终摘要并获得用户明确同意后才批准该 revision 和实施。结构检查无法替代业务判断。
+
+## 开发后按证据复查
+
+1. 沿规则逐个定位实现，在 local/<任务号>/implementation.json 记录，revision 取 spec.revision，路径相对 Git 根目录。无对应实现写空数组。仅有关联记录不足以证明实现正确。此文件不影响系分确认，变更后验收需要重跑。
+2. 在 cases.mjs 写断言。人工项先完成实际验证，再将非空脱敏文件放在 local/<任务号>/evidence/。只用英文、数字、点、下划线或连字符命名。用下方 evidence 命令记录结果，失败填 fail。文件名、摘要和时间写入结果，证据正文留本机。CLI 核对证据完整性，真实性由验收人负责。
+3. 执行 verify。默认 Mock，real 标记的项在 Mock 下跳过。只在确认安全测试环境后才用 --real，人工证据也要匹配模式。每次运行独立计算全部用例，不拼接不同模式的通过记录。
+4. 按 verify-loop 和 review 指南复核，修复已确定的问题，随后执行同模式 verify --repair 完整复查。最多三轮，连续两轮未消除原有问题就停止。loop.action 为 done、limit 或 no_progress 时不得继续自动修复。外部阻塞、需求歧义或涉及开发者手动调整时暂停相应修改。普通 verify 开始新一轮完整验收，禁止用它绕过修复限制。每轮按版本和模式写入 local/<任务号>/verification-history.json。
+5. 执行 finish 查看建议，保留用户对提交和提测的决定权。
+
+```json
+{"revision":"替换为完整 revision","rules":{"R1":["src/room.ts"],"R2":["src/device.ts"]}}
+```
+
+```bash
+holla evidence --case AC-02 --result pass --file device.png --real
+holla verify --real --json
+# 仅在实际修复后执行
+holla verify --real --repair --json
+holla release-check --json
+holla report --json
+holla finish --json
+```
+
+## 解读结果
+
+verify 自动执行 release-check，检查相对任务基线的变更及 Git 未忽略的新增文件。对常见前端源码和配置的新增行做启发式检查，排除测试、依赖和构建目录。超过 1 MiB 的相关文件提示人工检查。BLOCKER 用于明确禁止变更的路径，WARNING 用于疑似联调残留、硬编码文案、可能含隐私的日志等，INFO 用于范围和性能提醒。报告只展示风险位置和类别，不判断修改者。独立扫描写入 local/<任务号>/release-check.json，命中阻塞时退出 1。业务语义、生成流程、跨文件影响仍须人工或 Agent 复核。
+
+reports/<任务号>/index.html 与 result.json 展示当前报告。status 表示工程与用例执行情况，交付判断读取 deliveryStatus。report 与 finish 重新检查工作区和人工证据，静态 HTML 不监控磁盘。mock/ 和 real/ 各自保存该模式最近一次执行结果。
+
+| deliveryStatus | 含义 | verify 退出码 |
+|---|---|---|
+| READY | 必要验证及实现关联完整 | 0 |
+| READY_WITH_WARNINGS | 存在非阻塞提醒，核对后再提测 | 0 |
+| INCOMPLETE | 缺用例、实现关联、人工证据或存在跳过 | 2 |
+| BLOCKED | 系分未批准、检测失败或违背明确约束 | 1 |
+| STALE | 代码、分支、系分、映射或证据已变更 | 1 |
+
+验收设计、实现关联、业务验证均以规则总数为分母，分别统计有关联用例、所有映射文件存在、关联用例非空且全通过的规则数。STALE 的覆盖率仅代表历史运行。报告中的 Mock 通过只覆盖模拟范围。缺少设计对照、真实服务和设备联调时另行说明，必须完成的项目应显式声明为用例。
+
+## 示例和试点
+
+源码仓库中运行 `npm run setup` 后执行 `npm run demo:room`。脚本在临时项目故意引入两个时序缺陷，再恢复参考实现并复查。它打印修复前后两份报告，使用 Playwright Clock 模拟时间和本地事件，不接入设备或真实服务。Vitest Fake Timers 示例在 tests/unit/room.test.ts。演示中的批准仅用于合成资料。
+
+试点选择实时通信、普通业务页、公共组件库各一项。每项从相同提交复制三份隔离工作区，固定模型、客户端、需求资料和用户决策，分别用原生 Agent、v1.3.0、v1.4.0 完成。由独立评审者按同一份隐藏回归清单核对。单独记录环境阻塞和开发者联调改动。内部记录表每种组合填一行，未经脱敏不得公开。
+
+| 任务类型 | 版本 | 关键规则关联数/总数 | 未验证误通过 | 规范遗漏 | 擅改验收 | 提测遗漏 | 重复提醒 | 升级意外修改 |
+|---|---|---|---|---|---|---|---|---|
+| 待试点 | 待填 | — | — | — | — | — | — | — |
+
+重复提醒只计已给出信息仍需重述的次数，排除新增决策。目标为关键规则全部关联，误通过、国际化遗漏、擅改验收、意外修改均为零。提测遗漏与重复提醒相对 v1.3.0 的目标降幅分别为 50% 和 30%。基线为零时列绝对数。未收集试点数据前不据此宣称收益。

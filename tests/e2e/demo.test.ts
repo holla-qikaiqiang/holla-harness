@@ -36,3 +36,18 @@ test.runIf(process.env.HOLLA_E2E === '1')(
   },
   60000,
 )
+
+test.runIf(process.env.HOLLA_E2E === '1')(
+  'simulated room rejects timing regressions then passes after repair',
+  () => {
+    const output = execFileSync(
+      process.execPath,
+      ['scripts/demo.mjs', '--room'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+    expect(output).toContain('预置缺陷 BLOCKED')
+    expect(output).toContain("checks: '6/6'")
+    expect(output).toContain("action: 'done'")
+  },
+  90000,
+)

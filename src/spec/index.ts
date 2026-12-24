@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { idSchema, local, read, save, template } from '../config/index.js'
+import { criteria, ruleErrors } from '../traceability/index.js'
 import type { Task } from '../task/index.js'
 
 const text = z.string().trim().min(1)
@@ -22,10 +23,6 @@ const ledger = z.object({
       answer: z.string().trim().nullish(),
     }),
   ),
-})
-export const criteria = z.object({
-  title: text,
-  cases: z.array(z.object({ id: idSchema, title: text })),
 })
 function yaml<T>(schema: z.ZodType<T>, raw: string) {
   try {
@@ -104,8 +101,25 @@ export function specStatus(t: Task) {
     .digest('hex')
   const log = yaml(ledger, docs['questions.yaml'])
   const checks = yaml(criteria, docs['acceptance.yaml'])
+  if (checks) errors.push(...ruleErrors(checks, t.tracking))
+  else errors.push('请检查 acceptance.yaml 规则、来源、用例与预期结果格式')
   const body = sections(docs['spec.md'])
-  for (const section of required) {
+  const extra = checks?.rules
+    ? [
+        '关联模块与依赖关系',
+        '业务规则清单',
+        '状态变化与触发条件',
+        '异常与边界场景',
+        '项目工程约束',
+        '需求与验收条件对应关系',
+      ]
+    : []
+  if (checks?.rules) {
+    const ids = new Set(body.get('业务规则清单')?.match(/[A-Za-z0-9_-]+/g))
+    for (const r of checks.rules)
+      if (!ids.has(r.id)) errors.push('业务规则清单缺少 ' + r.id)
+  }
+  for (const section of [...required, ...extra]) {
     if (
       !body.get(section) ||
       /^(待定|待确认|待补充|TODO|TBD)$/i.test(body.get(section)!)

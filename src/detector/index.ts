@@ -1,8 +1,9 @@
+import { conventions } from './conventions.js'
 import { inferTargets } from '../git/environments.js'
 import { existsSync, readdirSync, globSync, statSync } from 'node:fs'
 import { basename, join, dirname } from 'node:path'
 import { parse } from 'yaml'
-import { local, read, schema } from '../config/index.js'
+import { local, read, schema, type Config } from '../config/index.js'
 import { optionalGit, branch } from '../git/command.js'
 
 export function apps(): string[] {
@@ -45,7 +46,11 @@ function reusableLogicDirs(app: string) {
   )
 }
 
-export function detect(app = '.', baseOverride?: string) {
+export function detect(
+  app = '.',
+  baseOverride?: string,
+  settings?: Config['conventions'],
+) {
   const root = JSON.parse(read('package.json') || '{}')
   const manifest = read(local(join(app, 'package.json')))
   if (!manifest) throw Error('应用缺少 package.json，请检查 --app')
@@ -227,6 +232,7 @@ export function detect(app = '.', baseOverride?: string) {
     routes,
     api,
     components,
+    conventions: conventions(app, Object.keys(deps), scripts, settings),
     logicDirs: reusableLogicDirs(app),
     lint: [...lint, ...has('prettier', 'eslint')],
     workflows,

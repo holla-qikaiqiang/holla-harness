@@ -3,7 +3,7 @@ name: holla-harness
 description: 使用 Holla Harness 时，按个人权限通过 MCP 读取前端需求中的 Google Docs、Confluence 或 Figma，初始化个人或共享配置，按项目约定处理需求、系分确认、分支、Mock 和验收，或检查、升级、卸载用户级工具。
 ---
 
-用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.3.0/INSTALL.md 。
+用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.4.0/INSTALL.md 。
 
 ## 版本提示
 
@@ -27,4 +27,4 @@ description: 使用 Holla Harness 时，按个人权限通过 MCP 读取前端�
 
 新功能默认进入系分流程。其他带 PRD、技术文档或用户要求系分的开发任务在 start 时加 --spec。先加载 holla skill show spec，结合资料和代码逐轮澄清，展示最终系分并等用户明确确认该版本。确认前不修改业务或测试代码。恢复时看 status.spec，过期重新确认。按已批准的 spec.md 开发。
 
-仅执行可信的项目脚本与用例。完成后 verify 和 finish，报告实际工作区、代码变更、截图、失败和剩余风险。Mock 与真实验证分开。不要自动提交、推送或发布。
+仅执行可信的项目脚本与用例。先核实 context 中的候选规范，完成开发后主动加载 holla skill show verify-loop 和 holla skill show release-check，记录规则实现，验证、修复、复查后 finish，报告实际工作区、代码变更、截图、失败和剩余风险。Mock 与真实验证分开。不要自动提交、推送或发布。

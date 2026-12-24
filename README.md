@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.3.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.4.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
@@ -23,6 +23,8 @@ npm run demo
 ```
 
 打开最后打印的 index.html。示例在 .demo/ 下新建独立 Git 项目，运行 Vue 参考实现、Vite 构建和八条 Playwright Mock 用例。设计参考为本地原创 SVG。运行 npm run practice 获得留空的页面、同一套资料和验收测试，使用自己的 AI 工具完成练习。两种模式都不会推送代码。
+
+运行 `npm run demo:room`，查看准备期遗漏和无效采样导致的失败报告，以及恢复参考实现后的复查报告。
 
 ## 在自己的项目接入
 
@@ -47,6 +49,10 @@ npm run demo
 ### 团队编码规范
 
 系分、实现和评审共用[前端编码规范](skills/coding/SKILL.md)。通过 `holla skill show coding` 可查看复用顺序、可选链和空值处理、可读性、Hook 与组合式函数的拆分示例。项目特有约定保留在 context/conventions.md 的托管区块外。
+
+### 开发后验证与修复
+
+v1.4.0 将需求来源、规则、代码位置与验收用例关联起来。Agent 按 [Verify Loop](skills/verify-loop/SKILL.md) 最多修复三轮。查看 [交付报告与试点指南](docs/verification.md) 了解人工证据、提测前检查、覆盖率和兼容策略。
 
 ## 工程维护
 

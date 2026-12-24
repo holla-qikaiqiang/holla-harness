@@ -22,6 +22,14 @@ import {
   protectedRefs,
 } from '../config/index.js'
 import { branch, optionalGit, changed, git, rootCheck } from '../git/command.js'
+import { parse } from 'yaml'
+import {
+  delivery,
+  criteria,
+  trace,
+  mappingPath,
+  evidenceChanged,
+} from '../traceability/index.js'
 import { initSpec, needsSpec, specStatus } from '../spec/index.js'
 import { createIssue } from '../git/issue.js'
 import { semanticSlug, switchTask, type Options } from '../git/index.js'
@@ -31,6 +39,7 @@ const task = z.object({
   branch: z.string(),
   type: taskType,
   specRequired: z.boolean().optional(),
+  tracking: z.boolean().optional(),
   previousBranches: z.array(z.string()).optional(),
   issueUrl: z.url().optional(),
   base: z.string(),
@@ -113,6 +122,12 @@ function startBranch(id: string, opts: Options, issueUrl?: string) {
       revision: base,
     })
   config()
+  if (
+    !prev &&
+    !existsSync(local(dir(id) + '/acceptance.yaml')) &&
+    (opts.spec || needsSpec(info))
+  )
+    info.tracking = true
   for (const file of [
     'requirement.md',
     'design.md',
@@ -137,6 +152,7 @@ function startBranch(id: string, opts: Options, issueUrl?: string) {
 }
 export function enableSpec() {
   const t = current()
+  if (!needsSpec(t)) t.tracking = true
   initSpec(t)
   save(
     state + '/' + t.id + '.json',
@@ -150,19 +166,44 @@ export function status() {
     name = branch(),
     t = entries().find((x) => x.branch === name)
   const path = t ? output(t.id) + '/result.json' : ''
-  const last = path && read(local(path))
+  const raw = path && read(local(path))
+  const last = raw ? JSON.parse(raw) : null
+  const stale =
+    last && t && (last.snapshot !== snapshot() || evidenceChanged(t, last))
+  const spec = t ? specStatus(t) : null
+  let tracking = null
+  if (t && spec) {
+    try {
+      const doc = criteria.parse(
+        parse(read(local(dir(t.id) + '/acceptance.yaml'))),
+      )
+      tracking = trace(t, doc, spec.revision, stale ? [] : last?.checks)
+    } catch {
+      /* spec.errors carries invalid draft diagnostics */
+    }
+  }
   return {
     ...scope(),
     branch: name,
     task: t ?? null,
-    spec: t ? specStatus(t) : null,
+    spec,
+    tracking,
+    coverage: tracking?.coverage ?? null,
+    deliveryStatus: stale
+      ? 'STALE'
+      : spec && !spec.allowed
+        ? 'BLOCKED'
+        : (last?.verifiedDeliveryStatus ??
+          last?.deliveryStatus ??
+          delivery(last?.status, null, [])),
     changes: changed().split('\n').filter(Boolean),
     targets: c.git.environments,
+    loop: last?.loop ?? null,
     lastVerification: last
       ? {
-          at: JSON.parse(last).at,
-          result: JSON.parse(last).status,
-          stale: JSON.parse(last).snapshot !== snapshot(),
+          at: last.at,
+          result: last.status,
+          stale,
         }
       : null,
   }
@@ -191,6 +232,8 @@ export function snapshot() {
   const t = current()
   const spec = specStatus(t)
   hash.update(JSON.stringify([t.branch, spec.revision, spec.status]))
+  const mapping = read(local(mappingPath(t)))
+  if (mapping) hash.update(mapping)
   if (personal) {
     for (const file of [
       'config.yaml',

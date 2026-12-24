@@ -19,3 +19,7 @@ export default {
 ```
 
 用测试数据，确保截图不含个人信息。每条用例结束时停留在证据页面。执行 holla verify，服务由人管理时加 --existing。真实接口仅在确认测试配置后显式 --real。核对退出码、明细和截图。缺失用例、阻塞和跳过都要说明。holla report 只重绘最近结果，代码变更后重新 verify。
+
+有规则时执行 spec 指南中的关联流程。超时验证阈值前、当时和之后，连续状态覆盖中断、缺失、重新累计。角色权限要切换，多人场景要覆盖任一人与全部成员。消息检查乱序、重复和延迟，请求检查取消、失败、并发及旧响应覆盖，页面检查退出、重进、刷新和重连。时间模拟见 mock 指南。
+
+人工用例声明 manual: true。真实设备或后端专属用例声明 real: true，Mock 下保留未验。实际核实后将脱敏证据放在 root/local/<任务号>/evidence/，运行 `holla evidence --case AC-01 --result pass --file check.png`，失败填 fail。真实测试环境的 evidence 和 verify 均加 --real。禁止代填或复用其他版本的结论。代码和实现关联稳定后再收集证据。缺失证据保持未完成。最后按 verify-loop 指南复查。

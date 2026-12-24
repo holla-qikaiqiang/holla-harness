@@ -16,7 +16,8 @@ import { parse, stringify } from 'yaml'
 
 const personal = process.argv.includes('--local')
 const practice = process.argv.includes('--practice')
-const src = resolve('examples/profile-edit'),
+const room = process.argv.includes('--room')
+const src = resolve(room ? 'examples/realtime-room' : 'examples/profile-edit'),
   cli = resolve('dist/cli/index.js')
 mkdirSync('.demo', { recursive: true })
 const cwd = mkdtempSync(resolve('.demo', practice ? 'practice-' : 'run-'))
@@ -70,12 +71,12 @@ writeFileSync(configPath, stringify(cfg))
 git('add', '.')
 git('commit', '-qm', 'Local demo base')
 git('branch', 'dev')
-const id = 'PROFILE-001'
+const id = room ? 'ROOM-001' : 'PROFILE-001'
 const { task, path } = run(
   'start',
   id,
   '--slug',
-  'edit-profile',
+  room ? 'quiet-room' : 'edit-profile',
   '--local-base',
   'stable',
 )
@@ -83,91 +84,7 @@ console.log(task.branch)
 const folder = resolve(cwd, path)
 cpSync(join(src, 'tests'), folder, { recursive: true })
 const sources = join(root, 'local', id)
-cpSync(join(src, 'requirements'), sources, {
-  recursive: true,
-  filter: (path) => !practice || !path.endsWith('decision.md'),
-})
-const browser = await chromium.launch({ executablePath: chrome() })
-try {
-  const page = await browser.newPage({ viewport: cfg.verify.viewport })
-  await page.goto(pathToFileURL(join(sources, 'design.svg')).href)
-  await page.screenshot({ path: join(sources, 'design.png') })
-} finally {
-  await browser.close()
-}
-if (practice) {
-  console.log(
-    '打开上方练习目录，读取 .harness/local/PROFILE-001 的资料，按 AGENTS.md 逐轮确认系分，取得用户最终确认后在当前分支实现编辑个人资料。',
-  )
-} else {
-  const load = (file) => readFileSync(join(sources, file), 'utf8')
-  console.log(load('decision.md'))
-  writeFileSync(
-    join(folder, 'requirement.md'),
-    load('prd.md') + '\n' + load('decision.md'),
-  )
-  writeFileSync(
-    join(folder, 'api.md'),
-    load('technical.md') + '\n' + load('decision.md'),
-  )
-  writeFileSync(
-    join(folder, 'design.md'),
-    '设计稿为本地示范图，视口 390 × 844。',
-  )
-  writeFileSync(
-    join(folder, 'plan.md'),
-    '按模拟决议实现表单，执行八项 Mock 验收。真实接口未接入。',
-  )
-  const questions = []
-  const record = () =>
-    writeFileSync(
-      join(folder, 'questions.yaml'),
-      stringify({
-        sources: ['PRD', 'API', '设计'].map((name) => ({
-          name,
-          version: 'v1',
-          status: 'offline',
-        })),
-        questions,
-      }),
-    )
-  for (const [question, answer] of [
-    ['昵称上限取 16 还是 20？', '20'],
-    ['20 的计数单位是什么？', 'Unicode 码点，忽略首尾空白'],
-  ]) {
-    const round = questions.length + 1
-    const item = { id: 'Q' + round, round, question, answer: null }
-    questions.push(item)
-    record()
-    console.log(
-      '模拟澄清',
-      round,
-      run('spec', 'status').status,
-      question,
-      answer,
-    )
-    item.answer = answer
-    record()
-  }
-  const cases = parse(
-    readFileSync(join(folder, 'acceptance.yaml'), 'utf8'),
-  ).cases
-  const sections = [
-    '支持编辑昵称和简介。',
-    '脱敏离线 PRD、技术方案及设计图 v1。',
-    '实现编辑、保存、回显，不接入生产 API。',
-    '在已有 Vue 单页中扩展表单。',
-    '加载个人资料，编辑后保存并展示结果。',
-    'R1 昵称去空白后为 2 至 20 个 Unicode 码点，简介可空且不超过 100 个码点。',
-    'GET 与 PATCH /api/profile，字段 name 和 bio。',
-    '保存中禁止重复操作，刷新后重新读取。',
-    '失败保留输入，允许重试。',
-    '使用项目 Vue 3 和原生表单。',
-    '只影响资料页，真实接口仍待联调。',
-    questions.map((q) => q.id + ' ' + q.answer).join('，'),
-    '补齐表单、状态控制和请求，按 Mock 验证。',
-    cases.map((c) => c.id + ' ' + c.title).join('\n'),
-  ]
+function confirmDemo(sections) {
   const specFile = join(folder, 'spec.md')
   writeFileSync(
     specFile,
@@ -182,7 +99,113 @@ if (practice) {
     run('spec', 'approve', '--revision', check.revision).status !== 'approved'
   )
     throw Error('模拟确认失败')
-  cpSync(join(src, 'reference/App.vue'), join(cwd, 'App.vue'))
-  console.log(run('verify'))
-  console.log('提测建议', run('finish').suggestion)
+  return check.revision
+}
+if (room) {
+  const { demoRoom } = await import('./room-demo.mjs')
+  await demoRoom({ cwd, folder, sources, run, confirmDemo })
+} else {
+  cpSync(join(src, 'requirements'), sources, {
+    recursive: true,
+    filter: (path) => !practice || !path.endsWith('decision.md'),
+  })
+  const browser = await chromium.launch({ executablePath: chrome() })
+  try {
+    const page = await browser.newPage({ viewport: cfg.verify.viewport })
+    await page.goto(pathToFileURL(join(sources, 'design.svg')).href)
+    await page.screenshot({ path: join(sources, 'design.png') })
+  } finally {
+    await browser.close()
+  }
+  if (practice) {
+    console.log(
+      '打开上方练习目录，读取 .harness/local/PROFILE-001 的资料，按 AGENTS.md 逐轮确认系分，取得用户最终确认后在当前分支实现编辑个人资料。',
+    )
+  } else {
+    const load = (file) => readFileSync(join(sources, file), 'utf8')
+    console.log(load('decision.md'))
+    writeFileSync(
+      join(folder, 'requirement.md'),
+      load('prd.md') + '\n' + load('decision.md'),
+    )
+    writeFileSync(
+      join(folder, 'api.md'),
+      load('technical.md') + '\n' + load('decision.md'),
+    )
+    writeFileSync(
+      join(folder, 'design.md'),
+      '设计稿为本地示范图，视口 390 × 844。',
+    )
+    writeFileSync(
+      join(folder, 'plan.md'),
+      '按模拟决议实现表单，执行八项 Mock 验收。真实接口未接入。',
+    )
+    const questions = []
+    const record = () =>
+      writeFileSync(
+        join(folder, 'questions.yaml'),
+        stringify({
+          sources: ['PRD', 'API', '设计'].map((name) => ({
+            name,
+            version: 'v1',
+            status: 'offline',
+          })),
+          questions,
+        }),
+      )
+    for (const [question, answer] of [
+      ['昵称上限取 16 还是 20？', '20'],
+      ['20 的计数单位是什么？', 'Unicode 码点，忽略首尾空白'],
+    ]) {
+      const round = questions.length + 1
+      const item = { id: 'Q' + round, round, question, answer: null }
+      questions.push(item)
+      record()
+      console.log(
+        '模拟澄清',
+        round,
+        run('spec', 'status').status,
+        question,
+        answer,
+      )
+      item.answer = answer
+      record()
+    }
+    const { rules, cases } = parse(
+      readFileSync(join(folder, 'acceptance.yaml'), 'utf8'),
+    )
+    const sections = [
+      '支持编辑昵称和简介。',
+      '脱敏离线 PRD、技术方案及设计图 v1。',
+      '实现编辑、保存、回显，不接入生产 API。',
+      '在已有 Vue 单页中扩展表单。',
+      '加载个人资料，编辑后保存并展示结果。',
+      'R1 昵称去空白后为 2 至 20 个 Unicode 码点，简介可空且不超过 100 个码点。',
+      'GET 与 PATCH /api/profile，字段 name 和 bio。',
+      '保存中禁止重复操作，刷新后重新读取。',
+      '失败保留输入，允许重试。',
+      '使用项目 Vue 3 和原生表单。',
+      '只影响资料页，真实接口仍待联调。',
+      questions.map((q) => q.id + ' ' + q.answer).join('，'),
+      '补齐表单、状态控制和请求，按 Mock 验证。',
+      cases.map((c) => c.id + ' ' + c.title).join('\n'),
+      '依赖资料查询和更新接口，本次使用 Mock。',
+      rules.map((r) => r.id + ' ' + r.title).join('\n'),
+      '加载、编辑、提交中禁用、成功回显。',
+      '请求失败保留输入，检查长度边界。',
+      'Vue 3，复用现有样式，无额外依赖。',
+      cases.map((c) => c.id + ' → ' + c.rules.join(',')).join('\n'),
+    ]
+    const revision = confirmDemo(sections)
+    cpSync(join(src, 'reference/App.vue'), join(cwd, 'App.vue'))
+    writeFileSync(
+      join(sources, 'implementation.json'),
+      JSON.stringify({
+        revision,
+        rules: Object.fromEntries(rules.map((r) => [r.id, ['App.vue']])),
+      }),
+    )
+    console.log(run('verify'))
+    console.log('提测建议', run('finish').suggestion)
+  }
 }

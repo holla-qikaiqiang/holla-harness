@@ -1,6 +1,6 @@
 {
   "name": "@holla-world/harness",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Holla frontend project initialization, task branches and evidence-based acceptance",
   "license": "UNLICENSED",
   "publishConfig": {
@@ -28,6 +28,7 @@
     "prepack": "npm run build",
     "test": "npm run build && vitest run",
     "demo": "node scripts/demo.mjs",
+    "demo:room": "node scripts/demo.mjs --room",
     "practice": "node scripts/demo.mjs --practice"
   },
   "dependencies": {

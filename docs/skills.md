@@ -14,12 +14,16 @@
 
 ## 编写验收用例
 
+新系分任务请先读[规则追踪与验证指南](verification.md)。完成开发后加载 verify-loop 与 release-check 指南。
+
 任务目录 .harness/tasks/<id> 中的 acceptance.yaml 定义检查。每个 id 唯一，使用英文字母、数字、下划线和连字符。
 
 ```yaml
 title: 编辑个人资料
+rules:
+  - { id: R1, title: 首屏回显资料, source: 需求第1条, priority: critical }
 cases:
-  - { id: AC-01, title: 首屏展示昵称 }
+  - { id: AC-01, title: 首屏展示昵称, rules: [R1] }
 ```
 
 同目录 cases.mjs 使用默认导出。每个键对应一个异步断言函数，拿到新的 Playwright page、本地 url 和 mode。通过抛出异常报告失败。
@@ -37,7 +41,7 @@ export default {
 
 - 运行前检查项目脚本和 cases.mjs。用隔离数据配置本地前端，避免开发代理转发生产请求。默认 Mock 模式阻止浏览器跨域网络请求，用例负责拦截同源业务接口。真实联调在已配置测试服务的项目中用 verify --real，脚本须遵循 mode，CLI 不修改项目环境变量。
 - 已有本地开发服务可用 verify --existing。每个测试最多 30 秒。首张截图与 .harness/local/<id>/design.png 对照，视觉结果需人工确认。仅使用脱敏图像。
-- verify 退出码 0 表示已声明的所有脚本和浏览器用例通过，1 表示失败、阻塞或代码已变化，2 表示未定义检查或有跳过项。原始报错留在终端，报告仅含检查摘要和截图。
+- verify 退出码 0 表示交付状态 READY 或 READY_WITH_WARNINGS，1 表示失败、阻塞或代码已变化，2 表示未定义检查、缺少关联或有跳过项。原始报错留在终端，报告仅含检查摘要和截图。
 - .harness/reports/<id>/index.html 和 result.json 是最近一次结果。mock/、real/ 分开保留各模式最近一次数据，mock.html 和 real.html 可单独查看。report 重绘最近报告，finish 汇总代码变更。工作区变化会标为过期，修改后重新运行 verify。
 
 ## 开发前确认系分

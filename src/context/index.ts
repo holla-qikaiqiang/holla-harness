@@ -8,7 +8,11 @@ import { chromium } from 'playwright'
 import { list } from '../skills/index.js'
 export function context() {
   const c = config()
-  const { config: _, ...facts } = detect(c.project.app)
+  const { config: _, ...facts } = detect(
+    c.project.app,
+    undefined,
+    c.conventions,
+  )
   return {
     ...scope(),
     config: c,
@@ -31,7 +35,7 @@ export function chrome() {
 }
 export function doctor() {
   const c = config(),
-    { scripts } = detect(c.project.app)
+    { scripts } = detect(c.project.app, undefined, c.conventions)
   const warnings: string[] = []
   if (!optionalGit('remote').split('\n').includes(c.git.remote))
     warnings.push('未找到 ' + c.git.remote + '，新分支需 --local-base')

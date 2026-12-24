@@ -74,7 +74,11 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     )
   if (!app && choices.length > 1 && !opts.dryRun)
     throw Error('请用 --app 选择应用或根目录 .，候选 ' + choices.join(', '))
-  const detected = detect(app ?? choices[0] ?? '.', opts.base)
+  const detected = detect(
+    app ?? choices[0] ?? '.',
+    opts.base,
+    previous?.conventions,
+  )
   const c = previous ?? detected.config
   if (previous) c.project.stack = detected.config.project.stack
   if (!previous) {
@@ -147,6 +151,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
   const data = {
     ...c,
     cli: invocation(c),
+    capabilities: detected.conventions.items,
     protected: protectedRefs(c).join('、'),
     environmentSummary: describeTargets(c.git.environments),
     ...Object.fromEntries(
@@ -209,6 +214,23 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     put(
       file,
       managed(read(local(file)), template('context/' + key + '.md', data)),
+    )
+  }
+  for (const key of ['i18n', 'styling', 'integrations']) {
+    const file = '.harness/context/' + key + '.md'
+    const old = read(local(file))
+    const capability = detected.conventions.items[key]
+    if (
+      capability.status === 'unknown' &&
+      !old.includes('<!-- holla-harness:start -->')
+    )
+      continue
+    put(
+      file,
+      managed(
+        old,
+        template('context/' + key + '.md', { ...data, ...capability }),
+      ),
     )
   }
   if (!existsSync(local('.harness/tasks'))) put('.harness/tasks/.gitkeep', '\n')

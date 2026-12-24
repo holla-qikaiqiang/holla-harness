@@ -1,3 +1,5 @@
+import { delivery, evidenceChanged, type Trace } from '../traceability/index.js'
+import type { Finding } from '../release-check/index.js'
 import type { Targets } from '../git/environments.js'
 import { read, save, template, local } from '../config/index.js'
 import { current, output, snapshot, type Task } from '../task/index.js'
@@ -5,6 +7,11 @@ import type { Check } from '../verification/index.js'
 
 type Result = {
   snapshot: string
+  verifiedDeliveryStatus?: string
+  deliveryStatus?: string
+  tracking?: Trace
+  findings?: Finding[]
+  loop?: { action: string; runs: unknown[] }
   spec?: { status: string; revision: string | null; approvedAt?: string }
   task: Task
   status: string
@@ -32,9 +39,34 @@ export function render(data: Result, archive = false) {
     label: labels[x.status],
   }))
   const image = data.checks.find((x) => x.image)?.image
-  const stale = data.snapshot !== snapshot()
+  const stale = data.snapshot !== snapshot() || evidenceChanged(data.task, data)
+  const verifiedDeliveryStatus =
+    data.verifiedDeliveryStatus ??
+    data.deliveryStatus ??
+    delivery(data.status, null, [])
+  const deliveryStatus = stale ? 'STALE' : verifiedDeliveryStatus
+  // A previous branch retains its original evidence after a local rename.
+  if (
+    !archive &&
+    data.deliveryStatus !== deliveryStatus &&
+    data.task.branch === current().branch
+  )
+    save(
+      out + '/result.json',
+      JSON.stringify(
+        { ...data, verifiedDeliveryStatus, deliveryStatus },
+        null,
+        2,
+      ),
+    )
+  const findings = data.findings ?? []
   const summary = {
     stale,
+    deliveryStatus,
+    tracking: data.tracking ?? null,
+    coverage: data.tracking?.coverage ?? null,
+    findings,
+    loop: data.loop,
     spec: data.spec,
     status: stale ? 'stale' : data.status,
     mode: data.mode,
@@ -52,18 +84,29 @@ export function render(data: Result, archive = false) {
       'report/index.html',
       {
         ...data,
+        deliveryStatus,
+        findings,
+        readiness:
+          deliveryStatus === 'READY'
+            ? 'pass'
+            : deliveryStatus === 'BLOCKED'
+              ? 'blocked'
+              : 'warning',
+        coverage: data.tracking?.coverage,
         rows,
         image,
         summary,
         other,
         peer,
         peerLabel: peer
-          ? peer.snapshot === data.snapshot
+          ? !stale &&
+            peer.snapshot === data.snapshot &&
+            !evidenceChanged(data.task, peer)
             ? labels[peer.status as keyof typeof labels]
-            : '代码版本不同'
+            : '版本或证据不同'
           : '',
         label: stale
-          ? '代码、分支或系分已变化，请重新验收'
+          ? '代码、分支、系分或证据已变化，请重新验收'
           : labels[data.status as keyof typeof labels],
         mock: data.mode === 'mock',
       },

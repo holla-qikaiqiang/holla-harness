@@ -1,7 +1,16 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { parse } from 'yaml'
-import { specStatus, criteria } from '../spec/index.js'
+import { releaseCheck } from '../release-check/index.js'
+import { verificationHistory } from '../traceability/history.js'
+import {
+  criteria,
+  delivery,
+  manualCheck,
+  trace,
+  ruleErrors,
+} from '../traceability/index.js'
+import { specStatus } from '../spec/index.js'
 import { config, local, read, save } from '../config/index.js'
 import { current, dir, output, changeList, snapshot } from '../task/index.js'
 import { git } from '../git/command.js'
@@ -14,8 +23,15 @@ export type Check = {
   status: 'pass' | 'fail' | 'skipped' | 'blocked'
   detail: string
   image?: string
+  manual?: boolean
+  real?: boolean
+  evidence?: { file: string; digest: string; at: string }
 }
-export async function verify(opts: { real?: boolean; existing?: boolean }) {
+export async function verify(opts: {
+  real?: boolean
+  existing?: boolean
+  repair?: boolean
+}) {
   const c = config(),
     t = current(),
     folder = dir(t.id),
@@ -24,6 +40,7 @@ export async function verify(opts: { real?: boolean; existing?: boolean }) {
   if (!spec.allowed)
     return {
       status: 'blocked',
+      deliveryStatus: 'BLOCKED',
       spec,
       blocker: '请完成系分并取得用户最终确认，未执行脚本和浏览器测试',
     }
@@ -32,7 +49,18 @@ export async function verify(opts: { real?: boolean; existing?: boolean }) {
     new Set(doc.cases.map((x) => x.id.toLowerCase())).size !== doc.cases.length
   )
     throw Error('验收编号重复')
+  const errors = ruleErrors(doc, t.tracking)
+  if (errors.length)
+    return {
+      status: 'blocked',
+      deliveryStatus: 'BLOCKED',
+      blocker: errors.join('，'),
+    }
+  // Reject malformed implementation records before running project scripts.
+  trace(t, doc, spec.revision)
   const before = snapshot()
+  const mode = opts.real ? 'real' : 'mock'
+  const record = verificationHistory(t, spec.revision, mode, !!opts.repair)
   const scripts: Check[] = []
   const checks: Check[] = doc.cases.map((x) => ({
     ...x,
@@ -41,7 +69,28 @@ export async function verify(opts: { real?: boolean; existing?: boolean }) {
       ? '缺少对应 cases.mjs 用例'
       : '浏览器验收未启用',
   }))
-  const mode = opts.real ? 'real' : 'mock'
+  for (const item of checks) {
+    if (item.real && !opts.real) {
+      item.detail = '需真实测试环境复核'
+      continue
+    }
+    if (!item.manual) continue
+    const evidence = manualCheck(t, item.id, before, mode)
+    if (!evidence) {
+      item.detail = '缺少当前版本的人工证据'
+      continue
+    }
+    item.status = evidence.status
+    item.detail = '人工验收 · ' + evidence.file
+    item.evidence = {
+      file: evidence.file,
+      digest: evidence.digest,
+      at: evidence.at,
+    }
+  }
+  const automated = checks.filter(
+    (item) => !item.manual && (!item.real || opts.real),
+  )
   for (const name of c.verify.scripts) {
     const result = spawnSync(c.project.manager, ['run', name], {
       cwd: local(c.project.app),
@@ -68,11 +117,11 @@ export async function verify(opts: { real?: boolean; existing?: boolean }) {
   }
   let blocker = ''
   try {
-    await browser(c, folder, out + '/' + mode, checks, mode, !!opts.existing)
+    await browser(c, folder, out + '/' + mode, automated, mode, !!opts.existing)
   } catch (e) {
     console.error(e instanceof Error ? e.message.slice(0, 600) : '启动失败')
     blocker = '浏览器验收中断，检查本地服务、浏览器和 cases.mjs'
-    for (const x of checks)
+    for (const x of automated)
       if (x.status === 'skipped') {
         x.status = 'blocked'
         x.detail = blocker
@@ -92,7 +141,30 @@ export async function verify(opts: { real?: boolean; existing?: boolean }) {
       : !checks.length || all.some((x) => x.status !== 'pass')
         ? 'incomplete'
         : 'pass'
+  const tracking = trace(t, doc, spec.revision, checks)
+  const { findings, snapshot: after } = releaseCheck()
+  const deliveryStatus = delivery(
+    before === after ? status : 'stale',
+    tracking,
+    findings,
+  )
+  const problems = [
+    ...checks.filter((x) => x.status !== 'pass').map((x) => x.id),
+    ...scripts.filter((x) => x.status !== 'pass').map((x) => 'script/' + x.id),
+    ...(tracking?.rows ?? [])
+      .filter((r) => !r.implemented || !r.cases.length)
+      .map((r) => 'rule/' + r.id),
+    ...findings
+      .filter((x) => x.level === 'BLOCKER')
+      .map((x) => 'file/' + x.file),
+  ]
+  const loop = record(deliveryStatus, problems)
   const data = {
+    tracking,
+    coverage: tracking?.coverage ?? null,
+    deliveryStatus,
+    findings,
+    loop,
     snapshot: before,
     task: t,
     spec: {
