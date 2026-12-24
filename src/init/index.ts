@@ -154,6 +154,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
         .filter(([, v]) => Array.isArray(v))
         .map(([k, v]) => [k, (v as string[]).join('、') || '待确认']),
     ),
+    logicDirs: detected.logicDirs.join('、'),
   }
   const writes = new Map<string, string>(),
     renames = new Map<string, string>()

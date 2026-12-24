@@ -43,6 +43,7 @@ function sandbox() {
 
 test('local lifecycle keeps project untouched and accepts a base without shared config', () => {
   const { git, run, put, get, commit, cwd, home } = sandbox()
+  put('src/composables/useProfile.ts', '')
   put('agents.md', 'custom rules')
   put('package-lock.json', '{}')
   commit()
@@ -51,12 +52,15 @@ test('local lifecycle keeps project untouched and accepts a base without shared 
   expect(preview.root.startsWith(home)).toBe(true)
   expect(existsSync(preview.root)).toBe(false)
   const init = run('init --local')
+  const rules = readFileSync(join(init.root, 'context/conventions.md'), 'utf8')
+  expect(rules).toContain('src/composables')
+  expect(rules).toContain('--local skill show coding')
   expect(init.changes.every((p: string) => p.startsWith(init.root + '/'))).toBe(
     true,
   )
   expect(run('context').scope).toBe('local')
   expect(run('sync').changes).toEqual([])
-  expect(run('start TEST --local-base main').path).toBe(
+  expect(run('start TEST --type bugfix --local-base main').path).toBe(
     join(init.root, 'tasks/TEST'),
   )
   const report = run('verify', 2)
@@ -103,9 +107,21 @@ test('user install, repeated install, add agents, remove only managed entries', 
   expect(run('install', 0, true).runtime).toBe(first.runtime)
   const more = run('install --agent claude,cursor', 0, true)
   expect(more.agents).toEqual(['codex', 'claude', 'cursor'])
-  expect(run('doctor --user', 0, true).ok).toBe(true)
+  expect(run('doctor --user', 0, true)).toMatchObject({
+    ok: true,
+    documents: { guideInstalled: true, sessionAccess: 'unverified' },
+  })
   const local = run('init --local', 0, true)
-  expect(run('skill list', 0, true)).toHaveLength(8)
+  expect(run('skill list', 0, true)).toContain('documents')
+  expect(run('skill show coding', 0, true)).toEqual(
+    readFileSync('skills/coding/SKILL.md', 'utf8'),
+  )
+  expect(run('skill show spec', 0, true)).toEqual(
+    readFileSync('skills/spec/SKILL.md', 'utf8'),
+  )
+  expect(run('skill show documents', 0, true)).toEqual(
+    readFileSync('skills/documents/SKILL.md', 'utf8'),
+  )
   expect(run('uninstall', 0, true).removed).toBe(true)
   expect(existsSync(bin)).toBe(false)
   expect(existsSync(join(home, '.agents/skills/holla-harness'))).toBe(false)
@@ -126,6 +142,11 @@ test('release update validates the asset, keeps old CLI on failure, rolls back o
   }
   const first = run('install')
   const local = run('init --local', 0, true)
+  const personal = join(home, '.codex/mcp/confluence.env')
+  mkdirSync(join(home, '.codex/mcp'), { recursive: true })
+  writeFileSync(personal, 'fixture', { mode: 0o600 })
+  const config = join(local.root, 'config.yaml')
+  const before = readFileSync(config, 'utf8')
   const src = join(home, 'bundle')
   mkdirSync(src)
   const files = [
@@ -175,6 +196,14 @@ test('release update validates the asset, keeps old CLI on failure, rolls back o
   expect(execute('update --version 98.10.1', true).error).toContain('SHA-256')
   expect(run('version', 0, true).installed).toBe(first.version)
   expect(execute('update --version 98.10.1').version).toBe(next)
+  expect(run('skill show coding', 0, true)).toEqual(
+    readFileSync('skills/coding/SKILL.md', 'utf8'),
+  )
+  expect(run('skill show documents', 0, true)).toEqual(
+    readFileSync('skills/documents/SKILL.md', 'utf8'),
+  )
+  expect(readFileSync(config, 'utf8')).toBe(before)
+  expect(readFileSync(personal, 'utf8')).toBe('fixture')
   expect(run('rollback', 0, true).version).toBe(first.version)
   expect(existsSync(join(local.root, 'config.yaml'))).toBe(true)
 }, 30000)

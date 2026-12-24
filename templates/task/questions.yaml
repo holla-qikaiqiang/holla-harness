@@ -1,0 +1,8 @@
+# 只记录脱敏摘要。来源包括用户直接说明和离线资料，缺失的必要来源保持 missing。
+# sources:
+#   - { name: PRD, version: v1, status: read }
+#   - { name: API, version: 未知, status: missing }
+# questions:
+#   - { id: Q1, round: 1, question: 昵称长度上限, answer: null }
+sources: []
+questions: []

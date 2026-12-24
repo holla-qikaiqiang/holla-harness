@@ -114,32 +114,25 @@ export function config() {
   const raw = read(local(configFile))
   if (!raw) throw Error('请先在项目根目录运行 holla init')
   const c = schema.parse(parse(raw))
-  // Only migrate complete legacy presets in memory. Keep custom branch templates.
+  // Migrate exact legacy defaults independently, without rewriting the project.
   const { branches, environments } = c.git
-  if (
-    environments.preproduction === undefined &&
-    Object.keys(branches).length === 4
-  ) {
-    const prefixes = {
-      feature: 'feature',
-      bugfix: 'fix',
-      hotfix: 'hotfix',
-      refactor: 'refactor',
-    }
-    const entries = Object.entries(prefixes)
-    const issues =
-      entries.every(([key]) => branches[key] === 'issue{id}') &&
-      c.git.requireIssue
-    if (
-      issues ||
-      entries.every(
-        ([key, prefix]) => branches[key] === prefix + '/{id}-{slug}',
-      )
-    ) {
-      for (const [key, prefix] of entries) branches[key] = prefix + '/{slug}'
-      if (issues) c.git.requireIssue = false
-    }
+  const prefixes = {
+    feature: 'feature',
+    bugfix: 'fix',
+    hotfix: 'hotfix',
+    refactor: 'refactor',
   }
+  const entries = Object.entries(prefixes)
+  const legacyIssues =
+    environments.preproduction === undefined &&
+    Object.keys(branches).length === 4 &&
+    c.git.requireIssue &&
+    entries.every(([key]) => branches[key] === 'issue{id}')
+  for (const [key, prefix] of entries) {
+    if (legacyIssues || branches[key] === prefix + '/{id}-{slug}')
+      branches[key] = prefix + '/{slug}'
+  }
+  if (legacyIssues) c.git.requireIssue = false
   c.git.branches.technical = 'issue{id}'
   c.git.environments = resolveTargets(c.git.environments, c.git.remote)
   c.git.protectedBranches = protectedRefs(c)

@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto'
 import {
   existsSync,
   readdirSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
   lstatSync,
   readFileSync,
   readlinkSync,
@@ -18,14 +21,17 @@ import {
   template,
   protectedRefs,
 } from '../config/index.js'
-import { branch, optionalGit, changed, git } from '../git/command.js'
+import { branch, optionalGit, changed, git, rootCheck } from '../git/command.js'
+import { initSpec, needsSpec, specStatus } from '../spec/index.js'
 import { createIssue } from '../git/issue.js'
-import { switchTask, type Options } from '../git/index.js'
+import { semanticSlug, switchTask, type Options } from '../git/index.js'
 
 const task = z.object({
   id: idSchema,
   branch: z.string(),
   type: taskType,
+  specRequired: z.boolean().optional(),
+  previousBranches: z.array(z.string()).optional(),
   issueUrl: z.url().optional(),
   base: z.string(),
   revision: z.string().regex(/^[a-f0-9]{40,64}$/),
@@ -89,7 +95,7 @@ function startBranch(id: string, opts: Options, issueUrl?: string) {
     throw Error('已有同 ID 任务 ' + prev.branch)
   const result = switchTask(
     id,
-    opts,
+    { ...opts, type: prev?.type ?? opts.type },
     prev?.branch,
     known.filter((t) => t.id !== id).map((t) => t.branch),
   )
@@ -117,13 +123,28 @@ function startBranch(id: string, opts: Options, issueUrl?: string) {
     const p = dir(id) + '/' + file
     if (!existsSync(local(p))) save(p, template('task/' + file, info))
   }
+  if (opts.spec || needsSpec(info)) {
+    info.specRequired = true
+    initSpec(info)
+  }
   save(state + '/' + id + '.json', JSON.stringify(info))
   return {
     task: info,
+    spec: specStatus(info),
     mode: result.mode,
     path: personal ? local(dir(id)) : dir(id),
   }
 }
+export function enableSpec() {
+  const t = current()
+  initSpec(t)
+  save(
+    state + '/' + t.id + '.json',
+    JSON.stringify({ ...t, specRequired: true }),
+  )
+  return specStatus(t)
+}
+
 export function status() {
   const c = config(),
     name = branch(),
@@ -134,6 +155,7 @@ export function status() {
     ...scope(),
     branch: name,
     task: t ?? null,
+    spec: t ? specStatus(t) : null,
     changes: changed().split('\n').filter(Boolean),
     targets: c.git.environments,
     lastVerification: last
@@ -166,8 +188,10 @@ export function snapshot() {
     if (stat?.isFile()) hash.update(readFileSync(file))
     if (stat?.isSymbolicLink()) hash.update(readlinkSync(file))
   }
+  const t = current()
+  const spec = specStatus(t)
+  hash.update(JSON.stringify([t.branch, spec.revision, spec.status]))
   if (personal) {
-    const t = current()
     for (const file of [
       'config.yaml',
       'tasks/' + t.id + '/acceptance.yaml',
@@ -179,4 +203,76 @@ export function snapshot() {
     }
   }
   return hash.digest('hex')
+}
+
+// A local rename keeps the index, working tree, upstream and previous evidence intact.
+export function renameBranch(slug: string, dryRun = false) {
+  rootCheck()
+  const t = current(),
+    from = t.branch
+  if (
+    t.type === 'technical' ||
+    !/^(feature|fix|refactor|hotfix)\/[^/]+$/.test(from)
+  )
+    throw Error('仅支持当前任务的标准业务分支改名')
+  const to = from.split('/')[0] + '/' + semanticSlug(slug)
+  const c = config()
+  if (protectedRefs(c).includes(to)) throw Error('不能使用保护分支')
+  git('check-ref-format', '--branch', to)
+  const refs = git(
+    'for-each-ref',
+    '--format=%(refname)',
+    'refs/heads',
+    'refs/remotes',
+  ).split('\n')
+  if (
+    entries().some((e) => e.branch === to) ||
+    refs.some(
+      (ref) =>
+        ref === 'refs/heads/' + to ||
+        ref.replace(/^refs\/remotes\/[^/]+\//, '') === to,
+    )
+  )
+    throw Error('目标分支已存在或关联其他任务')
+  const worktrees = git('worktree', 'list', '--porcelain', '-z').split('\0')
+  if (
+    worktrees.filter((line) => line === 'branch refs/heads/' + from).length !==
+      1 ||
+    worktrees.includes('branch refs/heads/' + to)
+  )
+    throw Error('请检查其他工作树的分支占用')
+  const upstream = git(
+    'for-each-ref',
+    '--format=%(upstream:short)',
+    'refs/heads/' + from,
+  )
+  const result = {
+    dryRun,
+    from,
+    to,
+    upstream: upstream || null,
+    notice: '仅本地改名，保留原跟踪关系。请手动核对远端分支和 PR，重新验收。',
+  }
+  if (dryRun) return result
+  const file = local(state + '/' + t.id + '.json')
+  const next = {
+    ...t,
+    branch: to,
+    previousBranches: [...new Set([...(t.previousBranches ?? []), from])],
+  }
+  const tmp = file + '.rename'
+  writeFileSync(tmp, JSON.stringify(next), { flag: 'wx' })
+  try {
+    if (branch() !== from) throw Error('当前分支已改变')
+    git('branch', '-m', from, to)
+    try {
+      renameSync(tmp, file)
+    } catch (error) {
+      git('branch', '-m', to, from)
+      throw error
+    }
+  } finally {
+    if (existsSync(tmp)) unlinkSync(tmp)
+  }
+  return result
 }

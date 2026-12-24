@@ -5,6 +5,7 @@ import type { Check } from '../verification/index.js'
 
 type Result = {
   snapshot: string
+  spec?: { status: string; revision: string | null; approvedAt?: string }
   task: Task
   status: string
   checks: Check[]
@@ -34,6 +35,7 @@ export function render(data: Result, archive = false) {
   const stale = data.snapshot !== snapshot()
   const summary = {
     stale,
+    spec: data.spec,
     status: stale ? 'stale' : data.status,
     mode: data.mode,
     checks: count(data.checks),
@@ -61,7 +63,7 @@ export function render(data: Result, archive = false) {
             : '代码版本不同'
           : '',
         label: stale
-          ? '代码已变化，请重新验收'
+          ? '代码、分支或系分已变化，请重新验收'
           : labels[data.status as keyof typeof labels],
         mock: data.mode === 'mock',
       },
@@ -76,7 +78,11 @@ export function report() {
   const raw = read(local(output(t.id) + '/result.json'))
   if (!raw) throw Error('尚无验收记录，请执行 verify')
   const data = JSON.parse(raw)
-  if (data.task.branch !== t.branch || data.task.id !== t.id)
+  if (
+    (data.task.branch !== t.branch &&
+      !t.previousBranches?.includes(data.task.branch)) ||
+    data.task.id !== t.id
+  )
     throw Error('验收任务不匹配')
   return render(data)
 }

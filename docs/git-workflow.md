@@ -6,6 +6,7 @@
 holla doctor
 holla start PROFILE-001 --type feature --slug edit-profile
 holla status
+# 按 spec 指南完成系分、确认和开发后再验收
 holla verify
 holla finish
 ```
@@ -26,3 +27,14 @@ holla finish
 - 本机再次 holla start PROFILE-001 复用已有分支和任务内容。新电脑提供同一类型与 slug，或切到功能分支再 holla start PROFILE-001 --current。项目专属生成器也用 --current 接管。
 - 新任务先检查未提交改动，再查本地同名分支，必要时 fetch 远端并优先建立同名跟踪分支。目标分支缺少项目配置时先完成接入。离线明确指定 --local-base stable，从本地分支创建。不要用它替代远端分支恢复。
 - 同任务允许有修改。其他任务切换前先自行保存和处理改动。finish 不提交，不合并，不触发部署。
+
+## 从旧长分支迁移
+
+新任务 `holla start LIVE-MASK-BAN` 默认生成 `feature/live-mask-ban`。精确匹配旧版 feature/{id}-{slug} 的模板单独按短名解析，保留自定义配置。已有任务仍恢复原名。需要改名时，在对应任务分支先预览，再按用户决定操作。
+
+```bash
+holla branch rename --slug live-mask-ban --dry-run
+holla branch rename --slug live-mask-ban
+```
+
+仅支持当前任务的 feature、fix、refactor、hotfix 标准分支。保留工作区、暂存区、提交与原跟踪关系，任务目录和 ID 不变。检查本地及已知远端跟踪引用，离线无法发现未拉取的远端分支。原远端和 PR 由开发者另行处理。旧验收可追溯，需要在新分支重新验证。

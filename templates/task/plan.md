@@ -1,6 +1,6 @@
 # {{id}} · {{type}}
 
-开发分支 {{branch}}
+创建时分支 {{branch}}
 {{#if issueUrl}}GitHub Issue {{issueUrl}}{{/if}}
 
 ## 受影响模块

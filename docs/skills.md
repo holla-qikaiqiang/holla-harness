@@ -2,7 +2,15 @@
 
 用 holla skill list 查看随包分发的指南。用 holla skill show requirement 读取单个指南。按需选择 git、frontend、figma、mock、acceptance、bugfix 或 review。用户无需在全局目录额外安装。
 
-Google Docs 由当前 AI 工具用已授权的文档连接器或浏览器读取。Confluence 用 Atlassian MCP，Figma 用 MCP 的节点上下文、变量、资源和截图。CLI 不负责登录。无访问权限时提供脱敏 Markdown、截图和尺寸说明，标记缺失项。
+收到链接先用 `holla skill show documents`。Google Docs 使用当前用户支持正文的 Docs 或 Drive MCP，Confluence 使用 mcp-atlassian，Figma 使用 Figma MCP。登录和授权在个人客户端完成。缺少权限时引导授权后重试，禁止切换到浏览器或直连 HTTP 读取。用户主动提供的脱敏导出单列为离线来源。参见[连接步骤](../INSTALL.md#首次读取文档)。
+
+只读分析直接返回各来源的读取范围和缺失项。开发任务将脱敏摘要和核实结果写到 requirement.md。团队共享任务中的历史记录不能证明本次会话有权限。
+
+## 团队前端编码规范
+
+系分、开发、修复和评审共用 [coding 指南](../skills/coding/SKILL.md)。通过 `holla skill show coding` 查看。Agent 根据当前应用的项目规则与工具配置执行，优先复用已有实现。系分写明复用路径和拆分依据，编码关注可读性、空值语义和副作用，评审按实际影响区分缺陷与建议。
+
+初始化和同步会把检测到的 hooks、composables、utils 候选目录写入 context/conventions.md。仓库特有约定可写在托管区块外。同步保留这些约定。已有 lint 和类型检查按项目配置运行，复用和可读性由 Agent 结合上下文检查。
 
 ## 编写验收用例
 
@@ -31,3 +39,15 @@ export default {
 - 已有本地开发服务可用 verify --existing。每个测试最多 30 秒。首张截图与 .harness/local/<id>/design.png 对照，视觉结果需人工确认。仅使用脱敏图像。
 - verify 退出码 0 表示已声明的所有脚本和浏览器用例通过，1 表示失败、阻塞或代码已变化，2 表示未定义检查或有跳过项。原始报错留在终端，报告仅含检查摘要和截图。
 - .harness/reports/<id>/index.html 和 result.json 是最近一次结果。mock/、real/ 分开保留各模式最近一次数据，mock.html 和 real.html 可单独查看。report 重绘最近报告，finish 汇总代码变更。工作区变化会标为过期，修改后重新运行 verify。
+
+## 开发前确认系分
+
+新功能自动生成 spec.md 和 questions.yaml。带 PRD 或技术文档的其他开发任务由 Agent 在 start 时传 --spec。已有任务运行 holla spec init 可开启，重复运行只补缺失模板。只读问答无需启动。详见 [Spec 指南](../skills/spec/SKILL.md)。
+
+1. Agent 读取资料和相关代码，逐轮记录来源、问题与决议。按问题编号回答即可，已经明确的事项不用再回答。
+2. 每轮用 `holla spec check --json` 复核，退出码 2 表示有问题或材料不完整。字段 ready 表示可展示最终版本，只有 allowed 为 true 才允许实施。
+3. 即使没有疑问也要展示最终摘要。用户明确同意该版本后，Agent 用 `holla spec approve --revision <完整版本摘要>` 记录确认。用户调整内容时重新展示并确认。
+4. 在 `holla status` 或 `holla spec status` 查看状态。draft 为草稿，clarifying 有未决问题，pending_approval 等待最终确认，approved 已确认，stale 需要重审，not_required 无需系分。
+5. spec.md、questions.yaml、requirement.md、design.md、api.md、plan.md、acceptance.yaml 共同决定版本。远端资料变化需由 Agent 重新读取并同步来源版本。草稿和决策随任务保存，本机确认记录位于 local/<任务号>/approval.json，不会提交。换电脑后核对版本并重新确认。
+
+系分未确认或过期时，verify 和 finish 返回 blocked 和非零退出码，保留历史验收证据。报告中的版本和时间对应当次验收。CLI 校验文件结构和版本，由 Agent 负责识别对话中的明确授权、判定内容是否完整和暂停编辑。外部编辑器仍能直接修改文件。

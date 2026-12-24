@@ -1,5 +1,5 @@
 import { inferTargets } from '../git/environments.js'
-import { existsSync, readdirSync, globSync } from 'node:fs'
+import { existsSync, readdirSync, globSync, statSync } from 'node:fs'
 import { basename, join, dirname } from 'node:path'
 import { parse } from 'yaml'
 import { local, read, schema } from '../config/index.js'
@@ -31,6 +31,20 @@ export function apps(): string[] {
         .sort()
     : []
 }
+function reusableLogicDirs(app: string) {
+  const candidates = new Set<string>()
+  for (const base of [app, '.']) {
+    for (const source of ['', 'src', 'app']) {
+      for (const kind of ['hooks', 'composables', 'utils']) {
+        candidates.add(join(base, source, kind))
+      }
+    }
+  }
+  return [...candidates].filter((path) =>
+    statSync(path, { throwIfNoEntry: false })?.isDirectory(),
+  )
+}
+
 export function detect(app = '.', baseOverride?: string) {
   const root = JSON.parse(read('package.json') || '{}')
   const manifest = read(local(join(app, 'package.json')))
@@ -213,6 +227,7 @@ export function detect(app = '.', baseOverride?: string) {
     routes,
     api,
     components,
+    logicDirs: reusableLogicDirs(app),
     lint: [...lint, ...has('prettier', 'eslint')],
     workflows,
     ai,

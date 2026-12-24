@@ -1,12 +1,12 @@
-# Holla Harness v1.2.1 · 安装到 Agent
+# Holla Harness v1.3.0 · 安装到 Agent
 
 把这段话发给 Codex、Claude Code 或 Cursor。
 
-> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.1/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
+> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.3.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
 
 ## 已安装用户
 
-升级 v1.1.0 时用原有 `~/.holla-harness/bin/holla update`，不要重新安装项目依赖。新版启用每日检测。只要求检查时使用 v1.2.0 的 `update --check`，需用户主动要求才执行手动升级。详见 [维护说明](docs/updates.md)。
+已安装用户级 CLI 时用 `~/.holla-harness/bin/holla update`，升级后新开会话加载入口。v1.2.0 起支持 `update --check`，只要求检查时不安装。详见 [维护说明](docs/updates.md)。
 
 ## 安装
 
@@ -19,7 +19,7 @@
   set -eu
   work=$(mktemp -d)
   cd "$work"
-  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.2.1
+  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.3.0
   curl -fsSLO "$base/holla-harness.tgz"
   curl -fsSLO "$base/SHA256SUMS"
   shasum -a 256 -c SHA256SUMS
@@ -32,6 +32,16 @@
 ```
 
 检查 ok 和入口路径。CLI 位于 ~/.holla-harness/bin/holla，Codex 入口在 ~/.agents/skills/holla-harness，Claude Code 和 Cursor 入口分别在 ~/.claude/skills、~/.cursor/skills 下。入口链接指向同一个用户级运行时。若当前会话未发现新 Skill，重新打开客户端和会话。只要求安装时到此结束。
+
+## 首次读取文档
+
+安装 Harness 后，按需在当前 Agent 连接文档服务。可直接说“用 Holla Harness 只读分析下面的 PRD 和技术方案”，附上目标链接。已有本人连接时直接使用。
+
+- Google Docs 使用支持正文的 Google Docs 或 Google Drive MCP。按客户端提示用本人工作账号完成 Google OAuth。只有搜索权限时需要补充正文读取权限。
+- Confluence 使用 mcp-atlassian。自托管 6.10.1 需要运维提供支持 Basic Auth 的个人 API 账号。执行 `~/.holla-harness/bin/holla skill show documents` 查看 Codex 配置示例，替换占位地址，由本人在本机填写权限为 600 的私有文件。请勿向 Agent 提供凭据。
+- Figma 使用本人的 Figma MCP。授权后请 Agent 重试原链接。若仍无访问权限，请向资源所有者申请。
+
+每位同事单独授权。Harness 升级不修改已有 MCP 配置。`doctor --user` 中的 `documents.guideInstalled` 表示指南已安装，`sessionAccess: unverified` 表示需由当前会话实际读取来核实权限。
 
 ## 使用
 

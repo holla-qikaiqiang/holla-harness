@@ -17,7 +17,7 @@ test('unsafe task ids and unknown skills rejected', () => {
   expect(() => show('../')).toThrow()
 })
 test('all bundled skill names and descriptions are usable', () => {
-  expect(list()).toHaveLength(8)
+  expect(list()).toContain('documents')
   for (const name of list()) {
     const front = parse(show(name).split('---')[1])
     expect(front.name).toBe(name)

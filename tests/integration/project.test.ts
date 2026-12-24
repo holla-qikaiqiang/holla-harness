@@ -19,7 +19,8 @@ test('Vue preview and idempotent managed files', () => {
   put('.harness/context/api.md', get('.harness/context/api.md') + 'user\n')
   expect(run('sync').changes).toEqual([])
   expect(get('.harness/context/api.md')).toContain('user')
-  expect(run('context').skills.length).toBe(8)
+  expect(run('context').skills).toContain('documents')
+  expect(get('AGENTS.md')).toContain('skill show documents')
 })
 test('existing rules require explicit resolution', () => {
   const { run, put, get } = project()
@@ -28,6 +29,34 @@ test('existing rules require explicit resolution', () => {
   run('init --accept-conflicts --no-claude')
   expect(get('AGENTS.md')).toContain('禁止创建分支')
 })
+test('coding guide discovers only reusable directories in the selected app and root, sync keeps project rules', () => {
+  const { run, get, put } = project('main')
+  put('package.json', '{"devDependencies":{"@holla-world/harness":"1.3.0"}}')
+  put('pnpm-workspace.yaml', 'packages: ["apps/*"]')
+  put('apps/web/package.json', '{"dependencies":{"react":"19"}}')
+  put('apps/other/package.json', '{}')
+  put('apps/web/src/hooks/useProfile.ts', '')
+  put('apps/other/src/hooks/useOther.ts', '')
+  put('apps/web/utils', 'file, not a directory')
+  put('utils/format.ts', '')
+  const path = '.harness/context/conventions.md'
+  run('init --app apps/web')
+  expect(run('context').facts.logicDirs).toEqual([
+    'apps/web/src/hooks',
+    'utils',
+  ])
+  expect(get('AGENTS.md')).toContain('pnpm exec holla skill show coding')
+  expect(get(path)).toContain('apps/web/src/hooks')
+  const custom = '项目约定：优先使用 useProfile。\n'
+  put(path, get(path) + custom)
+  put('apps/web/src/utils/text.ts', '')
+  expect(run('sync --dry-run').changes).toContain(path)
+  expect(get(path)).not.toContain('apps/web/src/utils')
+  run('sync')
+  expect(get(path)).toContain('apps/web/src/utils')
+  expect(get(path).endsWith(custom)).toBe(true)
+  expect(run('sync').changes).toEqual([])
+}, 15000)
 test('Nuxt workspace app and CI rules', () => {
   const { run, put } = project()
   put('pnpm-workspace.yaml', 'packages: ["sites/*"]')
@@ -95,7 +124,7 @@ test('script failure and missing case remain visible, raw material excluded', ()
   )
   run('init')
   commit()
-  run('start UI --local-base stable')
+  run('start UI --type ui --local-base stable')
   put('.harness/local/UI/raw/prd.md', 'sensitive-test-123')
   put(
     '.harness/tasks/UI/acceptance.yaml',
@@ -113,12 +142,13 @@ test('script failure and missing case remain visible, raw material excluded', ()
   put('new.ts', 'export const value=1')
   expect(run('finish').lastRun.status).toBe('stale')
 }, 15000)
-test('empty checks never pass, doctor includes fallback', () => {
-  const { run, commit } = project()
+test('empty checks never pass, new requirements track coverage', () => {
+  const { run, commit, get } = project()
   run('init')
   expect(run('doctor').integrations).toContain('Figma')
   commit()
-  run('start TASK --local-base stable')
+  run('start TASK --type bugfix --local-base stable')
+  expect(get('.harness/tasks/TASK/requirement.md')).toContain('读取状态')
   expect(run('verify', 2).status).toBe('incomplete')
 })
 test('business environments include only real preonline refs, independent of default HEAD', () => {
@@ -153,8 +183,13 @@ test('business environments include only real preonline refs, independent of def
     'feature/upgrade-im',
   )
   expect(run('start NEWS-1 --slug upgrade-im', 1).error).toContain('其他任务')
+  expect(run('verify', 1).status).toBe('blocked')
+  expect(run('status').spec.allowed).toBe(false)
+  // A separate optional task can still produce an incomplete report.
+  commit()
+  run('start sample --type ui --local-base stable')
   run('verify', 2)
-  expect(get('.harness/reports/upgrade-im/index.html')).toContain(
+  expect(get('.harness/reports/sample/index.html')).toContain(
     '预发 <code>preonline</code>',
   )
 }, 20000)

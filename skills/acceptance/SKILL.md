@@ -3,6 +3,8 @@ name: acceptance
 description: 把需求拆为带编号的浏览器检查，执行 Holla 验证，核对 HTML 与 JSON 结果。
 ---
 
+开发任务先检查 status.spec。带 PRD 或技术文档时必须启用系分。需要系分时按 holla skill show spec 逐轮确认，批准前仅分析和整理验收条件，暂停业务及测试代码修改。
+
 在 .harness/tasks/{id}/acceptance.yaml 写 title 和 cases 数组，每项含唯一 id 和 title。相邻 cases.mjs 默认导出对象，键为相同 id。每个异步函数接收 page、url、mode，使用 node:assert/strict 和 Playwright 对可观察行为断言，失败抛错。
 
 ```js

@@ -8,9 +8,20 @@ import {
 } from '../config/index.js'
 import { git, optionalGit, changed, branch, rootCheck } from './command.js'
 
+export function semanticSlug(value: string) {
+  const slug = idSchema.parse(value).toLowerCase().replaceAll('_', '-')
+  if (
+    !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) ||
+    /^(?:issue-?\d+|[a-z]+-\d+)$/.test(slug)
+  )
+    throw Error('请以 --slug upgrade-im 提供语义化分支短名')
+  return slug
+}
+
 export type Options = {
   type?: string
   slug?: string
+  spec?: boolean
   current?: boolean
   localBase?: string
 }
@@ -40,22 +51,12 @@ export function switchTask(
   if (!pattern && !opts.current && !previous)
     throw Error('请配置分支模板 ' + type)
   const semantic = pattern?.includes('{slug}') && !pattern.includes('{id}')
-  const slug = semantic
-    ? idSchema
-        .parse(opts.slug ?? id)
-        .toLowerCase()
-        .replaceAll('_', '-')
-    : opts.slug
-      ? idSchema.parse(opts.slug)
-      : ''
-  if (
-    !opts.current &&
-    !previous &&
-    semantic &&
-    (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) ||
-      (/^(?:issue-?\d+|[a-z]+-\d+)$/.test(slug) && !opts.slug))
-  )
-    throw Error('请以 --slug upgrade-im 提供语义化分支短名')
+  const slug =
+    semantic && !opts.current && !previous
+      ? semanticSlug(opts.slug ?? id)
+      : opts.slug
+        ? idSchema.parse(opts.slug)
+        : ''
   const name = opts.current
     ? start
     : (previous ??

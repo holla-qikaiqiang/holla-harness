@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { parse } from 'yaml'
-import { z } from 'zod'
-import { config, local, read, save, idSchema } from '../config/index.js'
+import { specStatus, criteria } from '../spec/index.js'
+import { config, local, read, save } from '../config/index.js'
 import { current, dir, output, changeList, snapshot } from '../task/index.js'
 import { git } from '../git/command.js'
 import { browser } from './browser.js'
@@ -15,15 +15,18 @@ export type Check = {
   detail: string
   image?: string
 }
-const criteria = z.object({
-  title: z.string(),
-  cases: z.array(z.object({ id: idSchema, title: z.string() })),
-})
 export async function verify(opts: { real?: boolean; existing?: boolean }) {
   const c = config(),
     t = current(),
     folder = dir(t.id),
     out = output(t.id)
+  const spec = specStatus(t)
+  if (!spec.allowed)
+    return {
+      status: 'blocked',
+      spec,
+      blocker: '请完成系分并取得用户最终确认，未执行脚本和浏览器测试',
+    }
   const doc = criteria.parse(parse(read(local(folder + '/acceptance.yaml'))))
   if (
     new Set(doc.cases.map((x) => x.id.toLowerCase())).size !== doc.cases.length
@@ -92,6 +95,11 @@ export async function verify(opts: { real?: boolean; existing?: boolean }) {
   const data = {
     snapshot: before,
     task: t,
+    spec: {
+      status: spec.status,
+      revision: spec.revision,
+      approvedAt: spec.approvedAt,
+    },
     title: doc.title,
     head: git('rev-parse', 'HEAD'),
     at: new Date().toISOString(),

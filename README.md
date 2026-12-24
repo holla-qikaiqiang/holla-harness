@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.2.1/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.3.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
@@ -35,6 +35,18 @@ npm run demo
 ```
 
 > 开发 PROFILE-001 编辑个人资料。PRD、Confluence 技术文档和 Figma 见下方链接。按项目规则创建分支，优先用 Mock 验收，给我报告和待确认项。
+
+也可直接让 Agent 只读分析资料，无需建分支。v1.3.0 起，Agent 按[文档指南](skills/documents/SKILL.md)使用本人的 Google Docs / Drive、Confluence 或 Figma MCP。首次连接请按[个人授权说明](INSTALL.md#首次读取文档)操作。团队共享规则由负责人审阅 `holla sync --shared --dry-run` 后同步。
+
+### 开发前先确认系分
+
+功能开发默认使用[系分确认流程](docs/skills.md#开发前确认系分)。Agent 结合资料和代码逐轮澄清，展示最终系分并等待你明确确认，再写业务和测试代码。通过 `holla status` 查看未决问题与版本。带 PRD 或技术文档的其他开发任务同样适用。
+
+`holla start LIVE-MASK-BAN` 默认生成 `feature/live-mask-ban`。已有分支保持原名，可按[迁移指南](docs/git-workflow.md#从旧长分支迁移)预览本地改名。
+
+### 团队编码规范
+
+系分、实现和评审共用[前端编码规范](skills/coding/SKILL.md)。通过 `holla skill show coding` 可查看复用顺序、可选链和空值处理、可读性、Hook 与组合式函数的拆分示例。项目特有约定保留在 context/conventions.md 的托管区块外。
 
 ## 工程维护
 

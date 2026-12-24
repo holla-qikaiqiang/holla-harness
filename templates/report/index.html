@@ -22,6 +22,7 @@ details summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow
 <body><header><strong><b>H</b>Holla Harness</strong><time>{{at}}</time></header>
 <main><div class="row"><div><code>{{task.id}} / FRONTEND</code><h1>{{title}}</h1></div><span class="flag {{status}}">自动检查 · {{label}}</span></div>
 <div class="sub">开发分支 <code>{{task.branch}}</code>　基线 <code>{{task.base}}</code>{{#if targets.test}}　测试 <code>{{targets.test}}</code>{{/if}}{{#if targets.preproduction}}　预发 <code>{{targets.preproduction}}</code>{{/if}}　线上 <code>{{targets.production}}</code></div>
+{{#if spec}}<div class="sub">系分 {{#if spec.revision}}已确认 · <code>{{spec.revision}}</code> · {{spec.approvedAt}}{{else}}无需确认{{/if}}</div>{{/if}}
 <div class="cards"><div>功能验收<b>{{summary.checks}}</b></div><div>工程检查<b>{{summary.scripts}}</b></div><div>设计对照<b>{{ui}}</b></div><div>接口模式<b>{{#if mock}}Mock{{else}}测试环境{{/if}}</b></div></div>
 <div class="grid"><section><h2>验收明细</h2>
 {{#each rows}}<div class="check"><div>{{title}}<small>{{id}} · {{detail}} {{#if image}}· <a href="{{image}}">查看截图 ↗</a>{{/if}}</small></div><span class="flag {{status}}">{{label}}</span></div>{{/each}}

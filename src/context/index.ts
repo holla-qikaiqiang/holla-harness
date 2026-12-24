@@ -53,7 +53,5 @@ export function doctor() {
     branch: branch(),
     missing,
     warnings,
-    integrations:
-      '在 AI 客户端确认授权。缺少 Google Docs、Confluence 或 Figma MCP 时用脱敏 Markdown 和截图。',
   }
 }

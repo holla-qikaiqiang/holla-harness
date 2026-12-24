@@ -3,7 +3,21 @@ import { Command } from 'commander'
 import { stringify } from 'yaml'
 import { init } from '../init/index.js'
 import { context, doctor } from '../context/index.js'
-import { start, status, current, changeList } from '../task/index.js'
+import {
+  diagnoseDocument,
+  documentChecks,
+  outcomes,
+  services,
+} from '../context/documents.js'
+import { specStatus, approveSpec } from '../spec/index.js'
+import {
+  start,
+  status,
+  current,
+  changeList,
+  enableSpec,
+  renameBranch,
+} from '../task/index.js'
 import { list, show } from '../skills/index.js'
 import { verify } from '../verification/index.js'
 import { report } from '../report/index.js'
@@ -44,7 +58,10 @@ const cli = new Command()
   .option('--local', '使用个人配置，Harness 文件仅写入用户目录')
   .option('--shared', '使用团队配置')
   .hook('preAction', (_root, action) =>
-    selectScope(action.name(), _root.opts()),
+    selectScope(
+      action.parent?.name() === 'spec' ? 'spec' : action.name(),
+      _root.opts(),
+    ),
   )
   .exitOverride()
 cli
@@ -107,9 +124,15 @@ cli
 cli
   .command('doctor')
   .option('--user', '检查用户级 CLI 和 Agent 入口')
+  .option('--mcp <source>', '解释会话读取失败，来源 ' + services.join(' | '))
+  .option('--result <category>', '仅传类别 ' + outcomes.join(' | '))
   .action(async (opts) => {
+    if (opts.mcp !== undefined || opts.result !== undefined) {
+      if (opts.user) throw Error('请单独运行 MCP 诊断')
+      return print(diagnoseDocument(opts.mcp, opts.result))
+    }
     const x = opts.user ? userDoctor() : doctor()
-    print({ ...x, update: await notice('doctor') })
+    print({ ...x, ...documentChecks(), update: await notice('doctor') })
     if (!x.ok) process.exitCode = 1
   })
 cli
@@ -122,9 +145,28 @@ cli
   .option('--body <text>', '新建技术 Issue 的说明')
   .option('--slug <slug>')
   .option('--current')
+  .option('--spec', '启用系分确认，feature 默认启用')
   .option('--local-base <branch>')
   .action((id, o) => print(start(id, o)))
 cli.command('status').action(() => print(status()))
+const spec = cli.command('spec')
+spec.command('init').action(() => print(enableSpec()))
+spec.command('status').action(() => print(specStatus(current())))
+spec.command('check').action(() => {
+  const result = specStatus(current())
+  print(result)
+  if (!result.ready && !result.allowed) process.exitCode = 2
+})
+spec
+  .command('approve')
+  .requiredOption('--revision <hash>')
+  .action((opts) => print(approveSpec(current(), opts.revision)))
+cli
+  .command('branch')
+  .command('rename')
+  .requiredOption('--slug <slug>')
+  .option('--dry-run')
+  .action((opts) => print(renameBranch(opts.slug, opts.dryRun)))
 const skills = cli.command('skill')
 skills.command('list').action(() => print(list()))
 skills.command('show <name>').action((name) => print(show(name)))
@@ -143,11 +185,23 @@ cli.command('report').action(() => print(report()))
 cli.command('finish').action(async () => {
   const t = current(),
     c = config()
+  const spec = specStatus(t)
+  if (!spec.allowed) {
+    print({
+      task: t,
+      spec,
+      status: 'blocked',
+      suggestion: '按 holla skill show spec 完成澄清并取得最终确认',
+    })
+    process.exitCode = 1
+    return
+  }
   const lastRun = report()
   print({
     task: t,
     changes: changeList(t),
     lastRun,
+    spec,
     targets: c.git.environments,
     update: lastRun.status === 'pass' ? await notice('finish') : undefined,
     suggestion:
