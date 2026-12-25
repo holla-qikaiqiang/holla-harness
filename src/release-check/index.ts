@@ -153,6 +153,16 @@ export function releaseCheck() {
         for (const [category, pattern] of checks)
           if (pattern.test(code))
             findings.push({ file, line, category, level: 'WARNING' })
+        if (
+          scanCopy &&
+          /navigator\.userAgent|addEventListener\(\s*['"]resize['"]/.test(code)
+        )
+          findings.push({
+            file,
+            line,
+            category: '核对设备判断、断点切换和监听清理',
+            level: 'INFO',
+          })
         if (scanCopy && visibleCopy(code))
           findings.push({
             file,

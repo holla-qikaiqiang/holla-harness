@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.7.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.8.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
@@ -22,9 +22,9 @@ npm run setup
 npm run demo
 ```
 
-打开最后打印的 index.html。示例在 .demo/ 下新建独立 Git 项目，运行 Vue 参考实现、Vite 构建和八条 Playwright Mock 用例。设计参考为本地原创 SVG。运行 npm run practice 获得留空的页面、同一套资料和验收测试，使用自己的 AI 工具完成练习。两种模式都不会推送代码。
+打开最后打印的 index.html。示例在 .demo/ 下新建独立 Git 项目，运行 Vue 参考实现、Vite 构建和八条 Playwright Mock 用例。每条用例分别在手机和 PC 执行。手机参考图来自本地原创 SVG，PC 分栏按示例布局推导。运行 npm run practice 获得留空的页面、同一套资料和验收测试，使用自己的 AI 工具完成练习。两种模式都不会推送代码。
 
-运行 `npm run demo:room`，查看准备期遗漏和无效采样导致的失败报告，以及恢复参考实现后的复查报告。
+运行 `npm run demo:room`，查看时序、翻译回退和 PC 分栏缺陷导致的失败报告，以及恢复参考实现后的复查报告。
 
 ## 在自己的项目接入
 
@@ -52,6 +52,8 @@ v1.5.0 起，单独的 `holla init` 默认个人模式。原先用裸命令生�
 `holla start LIVE-MASK-BAN` 默认生成 `feature/live-mask-ban`。已有分支保持原名，可按[迁移指南](docs/git-workflow.md#从旧长分支迁移)预览本地改名。
 
 ### 团队编码规范
+
+v1.8.0 的[双端适配指南](skills/responsive/SKILL.md)默认覆盖 PC 和手机。两端可以采用不同布局和交互，共享业务逻辑。报告分别列出两端截图、语言验证和未验证项。查看[双端验收示例](docs/verification.md#双端验收)。
 
 v1.7.0 将[业务国际化](skills/i18n/SKILL.md)作为默认开发要求。沿用项目现有翻译方式，验证默认与代表性语言，按需要覆盖长文案和 RTL。验收报告列出待补 Key、使用位置和回退证据。查看[国际化验收示例](docs/verification.md#国际化验收)。
 

@@ -2,7 +2,14 @@ import { locale } from '../verification/i18n.js'
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
 import { z } from 'zod'
-import { idSchema, local, read, save } from '../config/index.js'
+import {
+  target,
+  type Target,
+  idSchema,
+  local,
+  read,
+  save,
+} from '../config/index.js'
 import type { Task } from '../task/index.js'
 import type { Check } from '../verification/index.js'
 
@@ -13,8 +20,23 @@ const rule = z.object({
   source: text,
   priority: z.enum(['critical', 'normal']).default('normal'),
 })
+const targets = z
+  .array(target)
+  .min(1)
+  .max(2)
+  .refine((values) => new Set(values).size === values.length)
 export const criteria = z.object({
   title: text,
+  targets: targets.optional(),
+  designs: z
+    .partialRecord(
+      target,
+      z.strictObject({
+        source: z.enum(['reference', 'inferred', 'missing']),
+        caseId: idSchema.optional(),
+      }),
+    )
+    .optional(),
   rules: z.array(rule).optional(),
   cases: z.array(
     z.object({
@@ -22,6 +44,9 @@ export const criteria = z.object({
       title: text,
       expected: text.optional(),
       rules: z.array(idSchema).optional(),
+      targets: targets.optional(),
+      widths: z.array(z.int().positive().max(8192)).min(1).max(12).optional(),
+      kind: z.enum(['layout', 'interaction', 'functional']).optional(),
       fallbackKeys: z.array(text).min(1).optional(),
       locales: z.array(locale).min(1).optional(),
       manual: z.boolean().optional(),
@@ -31,7 +56,11 @@ export const criteria = z.object({
 })
 export type Criteria = z.infer<typeof criteria>
 
-export function ruleErrors(doc: Criteria, required = false) {
+export function ruleErrors(
+  doc: Criteria,
+  required = false,
+  stage: 'spec' | 'verify' = 'spec',
+) {
   const errors: string[] = []
   const rules = doc.rules ?? []
   if (!rules.length && (required || doc.rules))
@@ -39,7 +68,24 @@ export function ruleErrors(doc: Criteria, required = false) {
   if (new Set(rules.map((r) => r.id.toLowerCase())).size !== rules.length)
     errors.push('业务规则编号重复')
   const covered = new Set<string>()
+  for (const device of doc.targets ?? []) {
+    const cases = doc.cases.filter(
+      (c) => !c.targets || c.targets.includes(device),
+    )
+    if (stage === 'spec' && !cases.length) errors.push(device + ' 缺少验收用例')
+    const reference = doc.designs?.[device]?.caseId
+    if (reference && !cases.some((c) => c.id === reference))
+      errors.push(device + ' 的设计对照用例无效')
+  }
+  for (const key of Object.keys(doc.designs ?? {})) {
+    if (!doc.targets?.includes(target.parse(key)))
+      errors.push('设计稿超出任务范围 ' + key)
+  }
   for (const c of doc.cases) {
+    if (c.targets?.some((device) => !doc.targets?.includes(device)))
+      errors.push(c.id + ' 验收端超出任务 targets')
+    if (c.widths && (!doc.targets || c.manual))
+      errors.push(c.id + ' 附加宽度仅适用于分端浏览器用例')
     if (c.fallbackKeys && !c.locales)
       errors.push(c.id + ' 缺少回退验收语言 locales')
     if (doc.rules && !c.rules?.length) errors.push(c.id + ' 缺少关联规则')
@@ -125,7 +171,16 @@ export function trace(
     const cases = doc.cases
       .filter((c) => c.rules?.includes(rule.id))
       .map((c) => c.id)
-    const results = cases.map((id) => checks.find((c) => c.id === id)?.status)
+    const results = cases.flatMap((id) => {
+      const item = doc.cases.find((c) => c.id === id)!
+      const expected = item.targets ?? doc.targets ?? [undefined]
+      return expected.flatMap((device) => {
+        const runs = checks.filter(
+          (check) => check.id === id && check.target === device,
+        )
+        return runs.length ? runs.map((run) => run.status) : ['skipped']
+      })
+    })
     const verified = !!cases.length && results.every((s) => s === 'pass')
     const status = verified
       ? 'pass'
@@ -164,9 +219,11 @@ export function delivery(
   tracking: Trace,
   findings: { level: string }[],
   localeStatus?: string,
+  responsiveStatus?: string,
 ) {
   if (status === 'stale') return 'STALE'
   if (
+    responsiveStatus === 'blocked' ||
     localeStatus === 'blocked' ||
     ['blocked', 'fail'].includes(status) ||
     findings.some((x) => x.level === 'BLOCKER') ||
@@ -174,12 +231,14 @@ export function delivery(
   )
     return 'BLOCKED'
   if (
+    responsiveStatus === 'incomplete' ||
     localeStatus === 'incomplete' ||
     status !== 'pass' ||
     tracking?.rows.some((r) => !r.implemented || !r.verified)
   )
     return 'INCOMPLETE'
-  return localeStatus === 'warning' ||
+  return responsiveStatus === 'warning' ||
+    localeStatus === 'warning' ||
     findings.some((x) => x.level === 'WARNING')
     ? 'READY_WITH_WARNINGS'
     : 'READY'
@@ -201,18 +260,37 @@ function evidenceHash(t: Task, file: string) {
     throw Error('请提供非空的本地脱敏证据文件')
   return createHash('sha256').update(readFileSync(path)).digest('hex')
 }
-function recordPath(t: Task, id: string, mode: string) {
-  return fileFor(t, 'manual/' + mode + '/' + idSchema.parse(id) + '.json')
+function recordPath(t: Task, id: string, mode: string, device?: Target) {
+  const folder = device ? target.parse(device) + '/' : ''
+  return fileFor(
+    t,
+    'manual/' + mode + '/' + folder + idSchema.parse(id) + '.json',
+  )
 }
 export function recordManual(
   t: Task,
   doc: Criteria,
   snapshot: string,
-  opts: { case: string; result: string; file: string; real?: boolean },
+  opts: {
+    case: string
+    result: string
+    file: string
+    real?: boolean
+    target?: Target
+  },
 ) {
   const item = doc.cases.find((c) => c.id === opts.case)
   if (!item?.manual || (item.real && !opts.real))
     throw Error('需要匹配的人工验收项及验收模式')
+  const allowed = item.targets ?? doc.targets
+  if (
+    allowed
+      ? !opts.target ||
+        !doc.targets?.includes(opts.target) ||
+        !allowed.includes(opts.target)
+      : opts.target
+  )
+    throw Error('请按用例范围指定 --target mobile 或 desktop，旧用例不指定端')
   const data = evidence.parse({
     snapshot,
     status: opts.result,
@@ -221,18 +299,31 @@ export function recordManual(
     digest: evidenceHash(t, opts.file),
     at: new Date().toISOString(),
   })
-  save(recordPath(t, item.id, data.mode), JSON.stringify(data))
-  return { id: item.id, status: data.status, mode: data.mode, at: data.at }
+  if (opts.target) {
+    const other = opts.target === 'mobile' ? 'desktop' : 'mobile'
+    const previous = manualCheck(t, item.id, snapshot, data.mode, other)
+    if (previous?.digest === data.digest)
+      throw Error('不同端不能复用同一份人工证据')
+  }
+  save(recordPath(t, item.id, data.mode, opts.target), JSON.stringify(data))
+  return {
+    id: item.id,
+    target: opts.target,
+    status: data.status,
+    mode: data.mode,
+    at: data.at,
+  }
 }
 export function manualCheck(
   t: Task,
   id: string,
   snapshot: string,
   mode: string,
+  device?: Target,
 ) {
   try {
     const item = evidence.parse(
-      JSON.parse(read(local(recordPath(t, id, mode)))),
+      JSON.parse(read(local(recordPath(t, id, mode, device)))),
     )
     if (
       item.snapshot === snapshot &&
@@ -251,8 +342,26 @@ export function evidenceChanged(
   last: { mode: string; snapshot: string; checks: Check[] },
 ) {
   return last.checks.some((item) => {
+    if (item.imageDigest && item.image) {
+      try {
+        const file = local('.harness/reports/' + t.id + '/' + item.image)
+        if (
+          createHash('sha256').update(readFileSync(file)).digest('hex') !==
+          item.imageDigest
+        )
+          return true
+      } catch {
+        return true
+      }
+    }
     if (!item.evidence) return false
-    const actual = manualCheck(t, item.id, last.snapshot, last.mode)
+    const actual = manualCheck(
+      t,
+      item.id,
+      last.snapshot,
+      last.mode,
+      item.target,
+    )
     return (
       !actual ||
       actual.digest !== item.evidence.digest ||

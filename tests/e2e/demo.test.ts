@@ -13,11 +13,26 @@ test.runIf(process.env.HOLLA_E2E === '1')(
     expect(output).toContain('pending_approval')
     expect(output).toContain("status: 'approved'")
     expect(output).toContain("status: 'pass'")
+    const report = join(output.split('\n')[0], '.harness/reports/PROFILE-001')
+    const result = JSON.parse(readFileSync(join(report, 'result.json'), 'utf8'))
+    expect(result.checks).toHaveLength(16)
+    expect(result.responsive.targets).toHaveLength(2)
+    const html = readFileSync(join(report, 'index.html'), 'utf8')
+    for (const target of result.responsive.targets) {
+      expect(target.checks).toBe('8/8')
+      expect(target.i18n.status).toBe('pass')
+      expect(target.image).toBe('mock/' + target.target + '/AC-01.png')
+      const png = readFileSync(join(report, target.image))
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual(
+        target.target === 'mobile' ? [390, 844] : [1440, 900],
+      )
+      expect(html).toContain(target.image)
+    }
   },
   60000,
 )
 
-import { mkdtempSync, existsSync } from 'node:fs'
+import { mkdtempSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 test.runIf(process.env.HOLLA_E2E === '1')(
@@ -48,6 +63,21 @@ test.runIf(process.env.HOLLA_E2E === '1')(
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     )
     expect(output).toContain('预置缺陷 BLOCKED')
+    const before = JSON.parse(
+      readFileSync(
+        join(
+          output.split('\n')[0],
+          '.harness/reports/ROOM-001-before/result.json',
+        ),
+        'utf8',
+      ),
+    )
+    const rtl = before.checks.filter((x: any) => x.id === 'RTL')
+    expect(rtl.map((x: any) => [x.target, x.status])).toEqual([
+      ['mobile', 'pass'],
+      ['desktop', 'fail'],
+    ])
+    expect(before.responsive.status).toBe('blocked')
     expect(output).toContain("checks: '8/8'")
     expect(output).toContain('FALLBACK')
     expect(output).toContain('READY_WITH_WARNINGS 回退验证通过，翻译待补')

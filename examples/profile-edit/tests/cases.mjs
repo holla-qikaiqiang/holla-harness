@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 async function open({ page, url, mode }, behavior = '') {
   assert.equal(mode, 'mock', '示例只支持 Mock，需另行配置测试环境')
   let profile = { name: '林夏', bio: '周末去海边散步。' }
+  let reads = 0
   let count = 0
   const name = page.getByLabel('昵称'),
     bio = page.getByLabel('个人简介'),
     button = page.locator('button')
   await page.route('**/api/profile', async (route) => {
     const req = route.request()
+    if (req.method() === 'GET') reads++
     if (req.method() === 'PATCH') {
       count++
       if (behavior === 'delay')
@@ -23,6 +25,7 @@ async function open({ page, url, mode }, behavior = '') {
     name,
     bio,
     button,
+    reads: () => reads,
     profile: () => profile,
     count: () => count,
     save: async () => {
@@ -36,6 +39,10 @@ export default {
     const { name, bio } = await open(p)
     assert.equal(await name.inputValue(), '林夏')
     assert.equal(await bio.inputValue(), '周末去海边散步。')
+    assert.equal(
+      await p.page.evaluate(() => navigator.maxTouchPoints > 0),
+      p.target === 'mobile',
+    )
     await p.page.getByLabel('语言').selectOption('en')
     assert.equal(await p.page.title(), 'Edit profile')
     assert.equal(await p.page.getByLabel('Nickname').inputValue(), '林夏')
@@ -43,11 +50,27 @@ export default {
       await p.page.getByLabel('Bio').inputValue(),
       '周末去海边散步。',
     )
+    await p.page.getByLabel('Language').selectOption('zh')
   },
   'AC-02': async (p) => {
-    const { name, save, profile } = await open(p)
+    const { name, button, profile, reads } = await open(p)
     await name.fill('  林小夏  ')
-    await save()
+    for (const width of [320, 899, 900, 901, 1920, p.viewport.width]) {
+      await p.page.setViewportSize({ ...p.viewport, width })
+      const cover = await p.page.locator('.cover').boundingBox()
+      const form = await p.page.locator('form').boundingBox()
+      assert.equal(form.x > cover.x, width >= 900)
+      assert.equal(await name.inputValue(), '  林小夏  ')
+      assert(
+        await p.page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
+    }
+    assert.equal(reads(), 1)
+    if (p.target === 'mobile') await button.tap()
+    else await button.press('Enter')
+    await p.page.getByText('已保存').waitFor()
     assert.equal(profile().name, '林小夏')
   },
   'AC-03': async (p) => {

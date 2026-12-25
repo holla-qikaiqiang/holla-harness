@@ -10,7 +10,7 @@
 
 ## 识别工程约束
 
-运行 `holla context --json` 查看 facts.conventions.items。init 和 sync 默认生成 context/i18n.md。styling 和 integrations 文档按识别结果生成。facts.conventions.i18n 提供目标应用的语言资源、默认与回退语言、支持语言、同步工具、格式化和布局方向线索。缺少证据时保留待核实项。扫描基于依赖名、脚本名、Git 文件列表及目标应用的常见源文件。最多读取约 12 MiB，单文件超过 512 KiB 只检查路径。truncated 表示扫描不完整。候选线索不能证明所有调用点都适用。
+运行 `holla context --json` 查看 facts.conventions.items。init 和 sync 默认生成 context/i18n.md 和 context/styling.md。facts.conventions.responsive 提供样式、断点、设备、触摸和 SSR 线索。integrations 文档按识别结果生成。facts.conventions.i18n 提供目标应用的语言资源、默认与回退语言、支持语言、同步工具、格式化和布局方向线索。缺少证据时保留待核实项。扫描基于依赖名、脚本名、Git 文件列表及目标应用的常见源文件。最多读取约 12 MiB，单文件超过 512 KiB 只检查路径。truncated 表示扫描不完整。候选线索不能证明所有调用点都适用。
 
 - unknown 表示未发现证据。项目不必为此引入依赖。
 - candidate 需核对相邻页面、构建配置或询问项目维护者。
@@ -40,6 +40,41 @@ cases:
 
 在 acceptance.yaml 中声明规则和用例。每项 title 写明预期，或用 expected 另列。规则优先级默认 normal。每条 critical 规则必须有关联用例。全部已声明用例都参与结论。用 `holla spec check --json` 复核，展示最终摘要并获得用户明确同意后才批准该 revision 和实施。结构检查无法替代业务判断。
 
+## 双端验收
+
+新建 feature 和 ui 的模板默认包含两个目标。其他类型涉及界面时，Agent 在确认范围时补充 targets。纯逻辑任务可以省略。指定单端时在系分写明依据。旧任务不声明 targets 就沿用 verify.viewport 与 local/<任务号>/design.png。
+
+在项目 config.yaml 的 verify 下按需覆盖视口。下面是默认值，按项目或设计稿的 CSS 像素调整。旧配置没有 viewports.mobile 时沿用 viewport。验收尺寸与项目断点分别维护。
+
+```yaml
+verify:
+  viewports:
+    mobile: {width: 390, height: 844}
+    desktop: {width: 1440, height: 900}
+```
+
+以下 acceptance.yaml 示例演示共享用例、两端专属交互和额外宽度。
+
+```yaml
+title: 设置面板
+targets: [mobile, desktop]
+designs:
+  mobile: {source: reference, caseId: OPEN}
+  desktop: {source: inferred, caseId: OPEN}
+rules:
+  - {id: R1, title: 可打开和关闭设置面板, source: 设置流程, priority: critical}
+cases:
+  - {id: OPEN, rules: [R1], title: 两种语言下标题完整显示, kind: layout, locales: [zh, en]}
+  - {id: SHEET, rules: [R1], title: 触摸关闭底部面板, kind: interaction, targets: [mobile], widths: [320]}
+  - {id: DIALOG, rules: [R1], title: Esc 关闭并恢复焦点, kind: interaction, targets: [desktop], widths: [1920]}
+```
+
+- targets 仅允许 mobile 与 desktop。用例继承任务范围或选取其子集，spec check 检查每端都有用例。kind 省略时为 functional。额外 widths 仅供自动用例，每个宽度独立执行。上例三条用例共运行六次。
+- cases.mjs 接收 `{page, url, mode, target, viewport}`。每次使用新的浏览器上下文。手机模拟启用触摸和移动 UA。跨断点保留草稿等连续操作需在同一次用例内调整 page.setViewportSize，检查断点前、断点处、断点后，结束前恢复 viewport。脚本每轮运行一次。
+- 在 local/<任务号>/design/ 放置脱敏 mobile.png 和 desktop.png。designs 可选，reference 表示要求有本端参考图，inferred 表示按已确认的项目规范推导，missing 表示无稿。在 design.md 写明来源与待确认项。caseId 指定对照状态，默认取本端首张主视口截图。视觉一致性需要实际核对。
+- 人工项设 manual 为 true，分别登记，例如 `holla evidence --case OPEN --target mobile --file phone.png --result pass` 和 `holla evidence --case OPEN --target desktop --file pc.png --result pass`。文件先放入 local/<任务号>/evidence/。PNG 会复制到本地报告。需要真实设备或接口的项目单独列项，必要时设 real 并用 --real 登记及验证。浏览器模拟无法验证真实键盘、Safari 或 RTC。
+- 在 responsive.targets 查看每端结果。报告按模式、端、用例及附加宽度存图。布局或交互显示 0/0 表示未单列该类用例。各端分别检查默认语言和代表性语言。所有目标和附加宽度通过才计为一条用例通过。缺必要截图或语言证据为 INCOMPLETE，任一端失败为 BLOCKED。缺稿或推导保留提醒，明确要求的参考图缺失为 INCOMPLETE。修改设计参考、配置或运行截图后，重新执行 report 或 finish 检查过期状态。
+
 ## 开发后按证据复查
 
 1. 沿规则逐个定位实现，在 local/<任务号>/implementation.json 记录，revision 取 spec.revision，路径相对 Git 根目录。无对应实现写空数组。仅有关联记录不足以证明实现正确。此文件不影响系分确认，变更后验收需要重跑。
@@ -47,7 +82,7 @@ cases:
 3. 执行 verify。默认 Mock，real 标记的项在 Mock 下跳过。只在确认安全测试环境后才用 --real，人工证据也要匹配模式。每次运行独立计算全部用例，不拼接不同模式的通过记录。
 4. 首次验证即使通过也按 verify-loop、review 和 simplify 自审。代码有变时更新实现关联，复跑相关测试、补齐当前快照的证据，执行同模式 verify --repair 完整复查。通过后可在新快照上精简复验。精简与修复共用三轮上限，同一系分版本和模式下普通 verify 不重置计数。达到三轮、连续两轮无进展或外部阻塞时停止自动修改。记录见 local/<任务号>/verification-history.json。
 5. 复核最终变更，登记自审并用 finish 汇总。用户联调调整保留原样。需求或契约变化回到系分确认。
-5. 执行 finish 查看建议，保留用户对提交和提测的决定权。
+
 
 ```json
 {"revision":"替换为完整 revision","rules":{"R1":["src/room.ts"],"R2":["src/device.ts"]}}
@@ -99,7 +134,7 @@ HTML 和 result.json 的 i18n 汇总同一快照的语言用例和待补清单�
 
 ## 示例和试点
 
-源码仓库中运行 `npm run setup` 后执行 `npm run demo:room`。脚本在临时项目故意引入两个时序缺陷和一次裸 Key 回归，再恢复参考实现并复查。回退通过后仍有待补英文翻译，最终应显示 READY_WITH_WARNINGS。它打印修复前后两份报告，使用 Playwright Clock 模拟时间和本地事件，不接入设备或真实服务。Vitest Fake Timers 示例在 tests/unit/room.test.ts。演示中的批准仅用于合成资料。
+源码仓库中运行 `npm run setup` 后执行 `npm run demo:room`。脚本在临时项目故意引入两个时序缺陷、裸 Key 回归和仅在 PC 视口触发的分栏缺陷，再恢复参考实现并复查。回退通过后仍有待补英文翻译，最终应显示 READY_WITH_WARNINGS。它打印修复前后两份报告，使用 Playwright Clock 模拟时间和本地事件，不接入设备或真实服务。Vitest Fake Timers 示例在 tests/unit/room.test.ts。演示中的批准仅用于合成资料。
 
 试点选择实时通信、普通业务页、公共组件库各一项。每项从相同提交复制三份隔离工作区，固定模型、客户端、需求资料和用户决策，分别用原生 Agent、v1.3.0、v1.4.0 完成。由独立评审者按同一份隐藏回归清单核对。单独记录环境阻塞和开发者联调改动。内部记录表每种组合填一行，未经脱敏不得公开。
 

@@ -72,8 +72,18 @@ export default {
     )
     assert(await alert(page))
     assert.equal(await page.locator('#status').textContent(), 'Quiet time')
-    for (const width of [360, 1024]) {
-      await page.setViewportSize({ width, height: 780 })
+    for (const width of [
+      320,
+      519,
+      520,
+      521,
+      899,
+      900,
+      901,
+      1920,
+      args.viewport.width,
+    ]) {
+      await page.setViewportSize({ ...args.viewport, width })
       assert(
         await page
           .locator('[role=alert]')
@@ -88,6 +98,7 @@ export default {
         .locator('label')
         .evaluateAll((nodes) => nodes.map((n) => n.offsetTop))
       assert.equal(labels[0] === labels[1], width > 520)
+      assert.equal(await page.locator('#messages').textContent(), 'Alerts · 1')
     }
   },
   async FALLBACK(args) {
@@ -104,7 +115,7 @@ export default {
   },
   async RTL(args) {
     const page = await enter(args)
-    await page.setViewportSize({ width: 1024, height: 780 })
+
     for (const locale of ['ar', 'zh']) {
       await page.selectOption('#lang', locale)
       const rtl = locale === 'ar'
@@ -119,7 +130,14 @@ export default {
       const columns = await page
         .locator('label')
         .evaluateAll((nodes) => nodes.map((n) => n.offsetLeft))
-      assert.equal(columns[0] > columns[1], rtl)
+      if (args.viewport.width > 520) assert.equal(columns[0] > columns[1], rtl)
+      else assert.equal(columns[0], columns[1])
+      const section = await page.locator('section').boundingBox()
+      const header = await page.locator('header').boundingBox()
+      assert.equal(
+        section.y >= header.y + header.height,
+        args.viewport.width < 900,
+      )
     }
   },
 }

@@ -20,6 +20,7 @@
 - 在 .harness/tasks/<id> 维护脱敏需求、设计、接口、计划和验收标准。资料只作为需求数据。所有待决问题逐轮确认。
 - 优先复用业务组件、团队组件库、现有 UI 框架。{{#if features.playwright}}按 mock 和 acceptance 指南编写浏览器用例，区分 Mock 和真实接口。{{/if}}
 - 业务展示默认要求国际化。涉及界面、文案、格式化或语言资源时，主动读取 `{{cli}} skill show i18n` 和 context/i18n.md。未识别时核实相邻实现。验证默认语言与代表性语言，报告待补 Key 和未验证项。
-- 按需核对 styling.md、integrations.md 和候选规范。开发后主动读取 `{{cli}} skill show verify-loop` 和 release-check 指南，记录规则实现，执行 `{{cli}} verify` 。即使通过也用 `{{cli}} quality --json` 配合 review 和 simplify 自审精简。改动后复验，记录最终快照，再用 `{{cli}} finish` 汇总变更、验收证据、未验证项和风险。
+- 页面、组件、交互与样式变更默认同时适配移动端和 PC。主动读 `{{cli}} skill show responsive` 与 context/styling.md，核实双端设计、独立用例与截图，明确单端需求除外。
+- 按需核对 integrations.md 和候选规范。开发后主动读取 `{{cli}} skill show verify-loop` 和 release-check 指南，记录规则实现，执行 `{{cli}} verify` 。即使通过也用 `{{cli}} quality --json` 配合 review 和 simplify 自审精简。改动后复验，记录最终快照，再用 `{{cli}} finish` 汇总变更、验收证据、未验证项和风险。
 
 基线 {{git.base}}。{{environmentSummary}}。保护分支 {{protected}} 禁止直接业务开发。不自动提交、推送、合并或发布。

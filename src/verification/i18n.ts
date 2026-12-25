@@ -47,7 +47,8 @@ export function internationalization(
 ) {
   const cases = checks
     .filter((item) => item.locales?.length)
-    .map(({ id, title, locales, status, fallbackKeys }) => ({
+    .map(({ id, title, locales, status, fallbackKeys, target }) => ({
+      target,
       id,
       title,
       locales: locales!,

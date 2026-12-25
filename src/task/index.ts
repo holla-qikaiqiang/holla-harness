@@ -142,7 +142,14 @@ function startBranch(id: string, opts: Options, issueUrl?: string) {
     'acceptance.yaml',
   ]) {
     const p = dir(id) + '/' + file
-    if (!existsSync(local(p))) save(p, template('task/' + file, info))
+    if (!existsSync(local(p)))
+      save(
+        p,
+        template('task/' + file, {
+          ...info,
+          responsive: ['feature', 'ui'].includes(info.type),
+        }),
+      )
   }
   if (opts.spec || needsSpec(info)) {
     info.specRequired = true
@@ -195,6 +202,10 @@ export function status(revisionForTask?: string) {
     task: t ?? null,
     spec,
     tracking,
+    responsive:
+      stale && last?.responsive
+        ? { status: 'stale' }
+        : (last?.responsive ?? null),
     i18n: stale
       ? { status: 'stale', label: '已过期' }
       : (last?.i18n ?? { status: 'untracked', label: '未统计' }),
@@ -255,6 +266,11 @@ export function snapshot() {
       const path = local('.harness/' + file)
       if (existsSync(path)) hash.update(file).update(readFileSync(path))
     }
+  }
+  for (const target of ['mobile', 'desktop']) {
+    const file = '.harness/local/' + t.id + '/design/' + target + '.png'
+    if (existsSync(local(file)))
+      hash.update(file).update(readFileSync(local(file)))
   }
   return hash.digest('hex')
 }

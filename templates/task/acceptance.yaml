@@ -1,4 +1,9 @@
 title: {{id}}
+# 界面默认双端。单端任务保留对应端并记录依据，纯逻辑可移除 targets。
+{{#if responsive}}
+targets: [mobile, desktop]
+{{/if}}
+# 用例默认继承任务范围。单端交互可指定 targets: [mobile]，附加宽度可用 widths: [320]。
 {{#if tracking}}
 # 每条关键规则至少关联一个验收条件。title 写明预期，复杂场景另填 expected。
 # rules:

@@ -57,6 +57,17 @@ const ref = z
   .string()
   .regex(/^[\w][\w./-]*$/)
   .refine((x) => !x.includes('..'))
+export const target = z.enum(['mobile', 'desktop'])
+export type Target = z.infer<typeof target>
+const viewport = z.object({
+  width: z.int().positive(),
+  height: z.int().positive(),
+})
+export type Viewport = z.infer<typeof viewport>
+export const defaultViewports = {
+  mobile: { width: 390, height: 844 },
+  desktop: { width: 1440, height: 900 },
+}
 export const schema = z.object({
   version: z.literal(1),
   conventions: z
@@ -109,10 +120,8 @@ export const schema = z.object({
       .string()
       .regex(/^[\w][\w:.-]*$/)
       .nullable(),
-    viewport: z.object({
-      width: z.int().positive(),
-      height: z.int().positive(),
-    }),
+    viewport: viewport.default(defaultViewports.mobile),
+    viewports: z.partialRecord(target, viewport).optional(),
   }),
 })
 export type Config = z.infer<typeof schema>

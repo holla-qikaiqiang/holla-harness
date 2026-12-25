@@ -3,7 +3,13 @@ import { inferTargets } from '../git/environments.js'
 import { existsSync, readdirSync, globSync, statSync } from 'node:fs'
 import { basename, join, dirname } from 'node:path'
 import { parse } from 'yaml'
-import { local, read, schema, type Config } from '../config/index.js'
+import {
+  defaultViewports,
+  local,
+  read,
+  schema,
+  type Config,
+} from '../config/index.js'
 import { optionalGit, branch } from '../git/command.js'
 
 export function apps(): string[] {
@@ -225,7 +231,8 @@ export function detect(
       url:
         'http://127.0.0.1:' +
         (deps.nuxt || deps.next || !deps.vite ? 3000 : 5173),
-      viewport: { width: 390, height: 844 },
+      viewport: defaultViewports.mobile,
+      viewports: defaultViewports,
     },
   })
   return {

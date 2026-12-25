@@ -66,6 +66,12 @@ export function demoRoom({
   const app = join(cwd, 'app.js')
   const localized = readFileSync(app, 'utf8')
   writeFileSync(app, localized.replace('?? copy.zh[key]', '?? key'))
+  const layout = join(cwd, 'index.html')
+  const html = readFileSync(layout, 'utf8')
+  writeFileSync(
+    layout,
+    html.replace('@media(min-width:900px)', '@media(min-width:2000px)'),
+  )
   let failed
   try {
     run('verify')
@@ -74,8 +80,18 @@ export function demoRoom({
     failed = JSON.parse(error.stdout)
   }
   assert.equal(failed?.deliveryStatus, 'BLOCKED')
-  for (const id of ['WAIT', 'INVALID', 'FALLBACK'])
-    assert.ok(failed.loop.runs[0].problems.includes(id))
+  for (const id of [
+    'mobile/WAIT',
+    'desktop/INVALID',
+    'mobile/FALLBACK',
+    'desktop/RTL',
+  ])
+    assert.ok(failed.loop.runs[0].problems.includes(id), id)
+  assert.ok(!failed.loop.runs[0].problems.includes('mobile/RTL'))
+  assert.equal(
+    failed.tracking.rows.find((rule) => rule.id === 'R5').verified,
+    false,
+  )
   const before = dirname(failed.path) + '-before'
   cpSync(dirname(failed.path), before, { recursive: true })
   console.log(
@@ -85,6 +101,7 @@ export function demoRoom({
     before + '/index.html',
   )
   assert.equal(failed.i18n.status, 'blocked')
+  writeFileSync(layout, html)
   writeFileSync(app, localized)
   writeFileSync(file, reference)
   const repaired = run('verify', '--repair')
@@ -95,7 +112,7 @@ export function demoRoom({
   recordReview({
     snapshot: repaired.quality.snapshot,
     scope: ['演示自审 · 默认语言、动态计数、长文案、RTL 和缺失翻译'],
-    improvements: ['修复用户看到裸 Key 的问题'],
+    improvements: ['修复 PC 分栏和用户看到裸 Key 的问题'],
     findings: [],
     i18n: {
       method: 'translate',

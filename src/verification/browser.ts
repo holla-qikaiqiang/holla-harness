@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
-import { chromium, type Page } from 'playwright'
+import { chromium, devices, type Page } from 'playwright'
 import { chrome } from '../context/index.js'
 import { local, save, type Config } from '../config/index.js'
 import type { Check } from './index.js'
@@ -46,6 +46,8 @@ async function serve(c: Config, existing: boolean) {
   throw Error('启动失败，请检查 ' + devScript + ' 和 ' + url)
 }
 type CaseFn = (p: {
+  target?: Check['target']
+  viewport: Config['verify']['viewport']
   page: Page
   url: string
   mode: 'mock' | 'real'
@@ -71,8 +73,17 @@ export async function browser(
         const run = cases[check.id]
         if (typeof run !== 'function' || !Object.hasOwn(cases, check.id))
           continue
+        const viewport = check.viewport ?? c.verify.viewport
         const page = await b.newPage({
-          viewport: c.verify.viewport,
+          ...(check.target === 'mobile'
+            ? {
+                isMobile: true,
+                hasTouch: true,
+                userAgent: devices['Pixel 7'].userAgent,
+              }
+            : {}),
+          viewport,
+          screen: viewport,
           serviceWorkers: 'block',
         })
         page.setDefaultTimeout(6000)
@@ -88,7 +99,13 @@ export async function browser(
           let timer: NodeJS.Timeout | undefined
           try {
             await Promise.race([
-              run({ page, url: c.verify.url, mode }),
+              run({
+                page,
+                url: c.verify.url,
+                mode,
+                target: check.target,
+                viewport: { ...viewport },
+              }),
               new Promise((_, reject) => {
                 timer = setTimeout(() => reject(Error('case timeout')), 30000)
               }),
@@ -111,14 +128,28 @@ export async function browser(
           )
         }
         try {
-          const image = check.id + '.png'
+          if (check.target) {
+            const size = page.viewportSize()
+            if (
+              size?.width !== viewport.width ||
+              size.height !== viewport.height
+            )
+              throw Error('截图视口与目标不一致')
+          }
+          const folder = check.target ? check.target + '/' : ''
+          const image =
+            folder +
+            check.id +
+            (check.extraWidth ? '@' + check.extraWidth : '') +
+            '.png'
           save(
             out + '/' + image,
             await page.screenshot({ animations: 'disabled', timeout: 4000 }),
           )
           check.image = image
         } catch {
-          check.detail += '，截图不可用'
+          if (check.target && check.status === 'pass') check.status = 'skipped'
+          check.detail += '，截图不可用或视口不匹配'
         }
         await page.close()
       }

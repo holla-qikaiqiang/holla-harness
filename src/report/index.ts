@@ -1,4 +1,8 @@
-import { internationalization } from '../verification/i18n.js'
+import {
+  references,
+  summarizeTargets,
+  countCases,
+} from '../verification/responsive.js'
 import { attachReview } from '../traceability/history.js'
 import {
   quality,
@@ -14,7 +18,9 @@ import { current, output, snapshot, type Task } from '../task/index.js'
 import type { Check } from '../verification/index.js'
 
 type Result = {
-  i18n?: ReturnType<typeof internationalization>
+  designs?: ReturnType<typeof references>
+  responsive?: ReturnType<typeof summarizeTargets>['responsive']
+  i18n?: ReturnType<typeof summarizeTargets>['i18n']
   quality?: Quality
   snapshot: string
   verifiedDeliveryStatus?: string
@@ -32,8 +38,6 @@ type Result = {
   changes: string[]
   targets: Targets
 }
-const count = (items: Check[]) =>
-  items.filter((x) => x.status === 'pass').length + '/' + items.length
 export function render(data: Result, archive = false) {
   const out = output(data.task.id)
   const path = out + (archive ? '/' + data.mode + '.html' : '/index.html')
@@ -70,10 +74,16 @@ export function render(data: Result, archive = false) {
       },
     }
   }
-  const i18n =
-    stale && data.i18n && data.i18n.status !== 'untracked'
-      ? { status: 'stale', label: '已过期' }
-      : internationalization(data.checks, assessment?.review.i18n, stale)
+  const { i18n, responsive } = summarizeTargets(
+    data.checks,
+    data.designs,
+    assessment?.review.i18n,
+    stale,
+  )
+  if (stale && data.i18n && data.i18n.status !== 'untracked') {
+    i18n.status = 'stale'
+    i18n.label = '已过期'
+  }
   const verifiedDeliveryStatus = changed
     ? (data.verifiedDeliveryStatus ??
       data.deliveryStatus ??
@@ -83,6 +93,7 @@ export function render(data: Result, archive = false) {
         data.tracking ?? null,
         [...findings, ...(assessment?.review.findings ?? [])],
         i18n.status,
+        responsive?.status,
       )
   const deliveryStatus = stale ? 'STALE' : verifiedDeliveryStatus
   // A previous branch retains its original evidence after a local rename.
@@ -112,6 +123,7 @@ export function render(data: Result, archive = false) {
         ...data,
         quality: assessment,
         i18n,
+        responsive,
         verifiedDeliveryStatus,
         deliveryStatus,
       },
@@ -124,6 +136,7 @@ export function render(data: Result, archive = false) {
   const summary = {
     quality: assessment,
     i18n,
+    responsive,
     stale,
     deliveryStatus,
     tracking: data.tracking ?? null,
@@ -133,8 +146,8 @@ export function render(data: Result, archive = false) {
     spec: data.spec,
     status: stale ? 'stale' : data.status,
     mode: data.mode,
-    checks: count(data.checks),
-    scripts: count(data.scripts),
+    checks: countCases(data.checks),
+    scripts: countCases(data.scripts),
     path: local(path),
     at: data.at,
   }
@@ -149,6 +162,7 @@ export function render(data: Result, archive = false) {
         ...data,
         quality: assessment,
         i18n,
+        responsive,
         deliveryStatus,
         findings,
         readiness:

@@ -253,4 +253,16 @@ p {
 .error {
   color: #b43230;
 }
+@media (min-width: 900px) {
+  main {
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    column-gap: 56px;
+    margin-block: 6vh;
+  }
+  header, h1 { grid-column: 1 / -1; }
+  .cover { margin: 0; height: 300px; }
+  button { width: auto; min-width: 160px; margin-inline-start: auto; }
+}
 </style>

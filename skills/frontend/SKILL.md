@@ -12,3 +12,5 @@ description: 在现有前端项目中实现新功能或重构，按本地技术�
 完成后读取 acceptance 和 verify-loop 指南，首次验证通过也要按 review、simplify 自审精简，改动后复验并记录未覆盖场景。规范或来源冲突时停在受影响步骤，说明依赖。
 
 任何用户展示、格式化或语言资源改动先加载 `holla skill show i18n`，按项目流程复用或补源语言 Key。检查动态切换与布局，公共组件库沿用宿主语言注入。
+
+界面改动主动加载 `holla skill show responsive`。按设计差异分别还原 PC 和移动端，优先共享业务逻辑与结构，独立交互才拆视图。

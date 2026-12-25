@@ -1,11 +1,15 @@
 title: 编辑个人资料
+targets: [mobile, desktop]
+designs:
+  mobile: {source: reference, caseId: AC-01}
+  desktop: {source: inferred}
 rules:
   - { id: R1, title: 昵称与简介的输入限制, source: 表单约束, priority: critical }
   - { id: R2, title: 加载保存与刷新回显, source: 基本流程, priority: critical }
   - { id: R3, title: 阻止重复提交并允许重试, source: 异常处理, priority: critical }
 cases:
-  - { id: AC-01, rules: [R2], title: 中英文切换后保留昵称和简介, locales: [zh, en] }
-  - { id: AC-02, rules: [R1, R2], title: 保存昵称并裁剪空格 }
+  - { id: AC-01, kind: layout, rules: [R2], title: 中英文切换后保留昵称和简介, locales: [zh, en] }
+  - { id: AC-02, kind: interaction, rules: [R1, R2], title: 保存昵称并裁剪空格 }
   - { id: AC-03, rules: [R1], title: 更新简介并验证长度上限 }
   - { id: AC-04, rules: [R2], title: 刷新后回显已保存数据 }
   - { id: AC-05, rules: [R1], title: 禁止空白和过短昵称 }

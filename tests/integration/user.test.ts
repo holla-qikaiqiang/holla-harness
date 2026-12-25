@@ -133,10 +133,14 @@ test('user install, repeated install, add agents, remove only managed entries', 
       'verify-loop',
       'simplify',
       'i18n',
+      'responsive',
     ]),
   )
   expect(run('skill show coding', 0, true)).toEqual(
     readFileSync('skills/coding/SKILL.md', 'utf8'),
+  )
+  expect(run('skill show responsive', 0, true)).toEqual(
+    readFileSync('skills/responsive/SKILL.md', 'utf8'),
   )
   expect(run('skill show i18n', 0, true)).toEqual(
     readFileSync('skills/i18n/SKILL.md', 'utf8'),

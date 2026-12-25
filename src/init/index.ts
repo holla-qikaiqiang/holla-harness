@@ -253,7 +253,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     const old = read(local(file))
     const capability = detected.conventions.items[key]
     if (
-      key !== 'i18n' &&
+      key === 'integrations' &&
       capability.status === 'unknown' &&
       !old.includes('<!-- holla-harness:start -->')
     )
@@ -266,6 +266,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
           ...data,
           ...capability,
           localeHints: detected.conventions.i18n,
+          responsiveHints: detected.conventions.responsive,
         }),
       ),
     )

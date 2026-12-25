@@ -15,7 +15,9 @@ import { specStatus } from '../spec/index.js'
 import { config, local, read, save } from '../config/index.js'
 import { current, dir, output, changeList, snapshot } from '../task/index.js'
 import { git } from '../git/command.js'
-import { internationalization } from './i18n.js'
+import { expandCases, references, summarizeTargets } from './responsive.js'
+import type { Target, Viewport } from '../config/index.js'
+import { createHash } from 'node:crypto'
 import { browser } from './browser.js'
 import { render } from '../report/index.js'
 
@@ -24,6 +26,12 @@ export type Check = {
   title: string
   status: 'pass' | 'fail' | 'skipped' | 'blocked'
   detail: string
+  target?: Target
+  targets?: Target[]
+  kind?: string
+  viewport?: Viewport
+  extraWidth?: number
+  imageDigest?: string
   image?: string
   locales?: string[]
   fallbackKeys?: string[]
@@ -53,7 +61,7 @@ export async function verify(opts: {
     new Set(doc.cases.map((x) => x.id.toLowerCase())).size !== doc.cases.length
   )
     throw Error('验收编号重复')
-  const errors = ruleErrors(doc, t.tracking)
+  const errors = ruleErrors(doc, t.tracking, 'verify')
   if (errors.length)
     return {
       status: 'blocked',
@@ -72,23 +80,33 @@ export async function verify(opts: {
     before,
   )
   const scripts: Check[] = []
-  const checks: Check[] = doc.cases.map((x) => ({
-    ...x,
-    status: 'skipped',
-    detail: c.features.playwright
-      ? '缺少对应 cases.mjs 用例'
-      : '浏览器验收未启用',
-  }))
+  const checks = expandCases(doc, c)
   for (const item of checks) {
     if (item.real && !opts.real) {
       item.detail = '需真实测试环境复核'
       continue
     }
     if (!item.manual) continue
-    const evidence = manualCheck(t, item.id, before, mode)
+    const evidence = manualCheck(t, item.id, before, mode, item.target)
     if (!evidence) {
       item.detail = '缺少当前版本的人工证据'
       continue
+    }
+    if (item.target && /\.png$/i.test(evidence.file)) {
+      const png = readFileSync(
+        local('.harness/local/' + t.id + '/evidence/' + evidence.file),
+      )
+      if (
+        png.length >= 45 &&
+        png.subarray(0, 16).toString('hex') ===
+          '89504e470d0a1a0a0000000d49484452' &&
+        png.readUInt32BE(16) > 0 &&
+        png.readUInt32BE(20) > 0 &&
+        png.toString('ascii', png.length - 8, png.length - 4) === 'IEND'
+      ) {
+        item.image = item.target + '/' + item.id + '.png'
+        save(out + '/' + mode + '/' + item.image, png)
+      }
     }
     item.status = evidence.status
     item.detail = '人工验收 · ' + evidence.file
@@ -138,9 +156,16 @@ export async function verify(opts: {
       }
   }
   for (const check of checks)
-    if (check.image) check.image = mode + '/' + check.image
+    if (check.image) {
+      check.image = mode + '/' + check.image
+      if (check.target)
+        check.imageDigest = createHash('sha256')
+          .update(readFileSync(local(out + '/' + check.image)))
+          .digest('hex')
+    }
+  const designs = references(doc, t.id, out, mode, c)
   const design = local('.harness/local/' + t.id + '/design.png')
-  const hasDesign = existsSync(design)
+  const hasDesign = !designs && existsSync(design)
   if (hasDesign)
     save(out + '/' + mode + '/design-reference.png', readFileSync(design))
   const all = [...scripts, ...checks]
@@ -154,8 +179,9 @@ export async function verify(opts: {
   const tracking = trace(t, doc, spec.revision, checks)
   const { findings, snapshot: after } = releaseCheck()
   const assessment = quality(t, after, scripts, tracking)
-  const i18n = internationalization(
+  const { i18n, responsive } = summarizeTargets(
     checks,
+    designs,
     assessment.review.i18n,
     before !== after,
   )
@@ -165,9 +191,19 @@ export async function verify(opts: {
     tracking,
     risks,
     i18n.status,
+    responsive?.status,
   )
   const problems = [
-    ...checks.filter((x) => x.status !== 'pass').map((x) => x.id),
+    ...checks
+      .filter((x) => x.status !== 'pass')
+      .map((x) =>
+        x.target
+          ? x.target + '/' + x.id + (x.extraWidth ? '@' + x.extraWidth : '')
+          : x.id,
+      ),
+    ...(responsive?.targets ?? [])
+      .filter((x) => x.missingScreenshot)
+      .map((x) => 'screenshot/' + x.target),
     ...scripts.filter((x) => x.status !== 'pass').map((x) => 'script/' + x.id),
     ...(tracking?.rows ?? [])
       .filter((r) => !r.implemented || !r.cases.length)
@@ -181,6 +217,8 @@ export async function verify(opts: {
   const loop = record(deliveryStatus, problems)
   const data = {
     quality: assessment,
+    responsive,
+    designs,
     i18n,
     tracking,
     coverage: tracking?.coverage ?? null,
@@ -200,7 +238,7 @@ export async function verify(opts: {
     status,
     mode,
     blocker,
-    ui: hasDesign ? '待人工确认' : '缺少设计参考',
+    ui: designs ? '分端对照' : hasDesign ? '待人工确认' : '缺少设计参考',
     design: hasDesign,
     targets: c.git.environments,
     changes: changeList(t),

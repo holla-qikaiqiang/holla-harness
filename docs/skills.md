@@ -20,6 +20,10 @@
 
 界面、文案、格式化和语言资源变更自动加载 [i18n 指南](../skills/i18n/SKILL.md)。也可以直接说“帮我核对当前需求的多语言适配和待补翻译”。只读检查不初始化项目。工具识别不完整时先追查业务调用。真实项目保留已有翻译框架、命名方式和语言包维护流程。通过 `holla skill show i18n` 查看[验收与记录方式](verification.md#国际化验收)。
 
+## 双端适配
+
+涉及页面、弹窗、样式或交互时自动加载 [responsive 指南](../skills/responsive/SKILL.md)。查阅 context/styling.md 和相邻页面，按两端设计差异安排样式、布局和交互。请求和状态由同一处维护。参见[双端验收](verification.md#双端验收)。
+
 ## 编写验收用例
 
 新系分任务请先读[规则追踪与验证指南](verification.md)。完成开发后加载 verify-loop 与 release-check 指南。
@@ -28,13 +32,14 @@
 
 ```yaml
 title: 编辑个人资料
+targets: [mobile, desktop]
 rules:
   - { id: R1, title: 首屏回显资料, source: 需求第1条, priority: critical }
 cases:
   - { id: AC-01, title: 首屏展示昵称, rules: [R1] }
 ```
 
-同目录 cases.mjs 使用默认导出。每个键对应一个异步断言函数，拿到新的 Playwright page、本地 url 和 mode。通过抛出异常报告失败。
+同目录 cases.mjs 使用默认导出。每个键对应一个异步断言函数，拿到新的 Playwright page、本地 url、mode、target 和 viewport。通过抛出异常报告失败。
 
 ```js
 import assert from 'node:assert/strict'
@@ -48,7 +53,7 @@ export default {
 ```
 
 - 运行前检查项目脚本和 cases.mjs。用隔离数据配置本地前端，避免开发代理转发生产请求。默认 Mock 模式阻止浏览器跨域网络请求，用例负责拦截同源业务接口。真实联调在已配置测试服务的项目中用 verify --real，脚本须遵循 mode，CLI 不修改项目环境变量。
-- 已有本地开发服务可用 verify --existing。每个测试最多 30 秒。首张截图与 .harness/local/<id>/design.png 对照，视觉结果需人工确认。仅使用脱敏图像。
+- 已有本地开发服务可用 verify --existing。每个测试最多 30 秒。分端截图分别与 local/<id>/design/mobile.png、desktop.png 对照。历史单视口任务沿用 design.png，视觉结果需人工确认。仅使用脱敏图像。
 - verify 退出码 0 表示交付状态 READY 或 READY_WITH_WARNINGS，1 表示失败、阻塞或代码已变化，2 表示未定义检查、缺少关联或有跳过项。原始报错留在终端，报告仅含检查摘要和截图。
 - .harness/reports/<id>/index.html 和 result.json 是最近一次结果。mock/、real/ 分开保留各模式最近一次数据，mock.html 和 real.html 可单独查看。report 重绘最近报告，finish 汇总代码变更。工作区变化会标为过期，修改后重新运行 verify。
 

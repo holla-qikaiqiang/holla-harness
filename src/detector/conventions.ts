@@ -16,6 +16,22 @@ const localeHints = {
   direction:
     /\b(?:isRTL|dir\s*=\s*['"](?:rtl|ltr)['"]|direction:\s*(?:rtl|ltr))|\[dir=rtl\]/i,
 }
+const responsiveHints = {
+  breakpoints:
+    /(?:min-|max-)?(?:width|inline-size)\s*(?::|[<>]=?)\s*\d+(?:\.\d+)?(?:px|em|rem)|@container|@media|\b(?:breakpoints?|screens)\b/i,
+  styles:
+    /\.(?:mobile\.|pc\.|desktop\.)?(?:less|s[ac]ss|styl|css)\b|\b(?:tailwindcss|postcss|wrapPcLessInMediaQuery|pxToRem|pxToViewport)\b/i,
+  units: /\b\d+(?:\.\d+)?(?:rem|vw|px|vh|dvh)\b/i,
+  device:
+    /\b(?:isMobile|isPC|isDesktop|useDevice|useBreakpoint|matchMedia|userAgent|ResizeObserver)\b/i,
+  components:
+    /(?:Mobile|Desktop|PC)(?:\w+)?\.(?:vue|[jt]sx)|\/(?:mobile|pc|desktop|shared|components)\//i,
+  layout:
+    /\b(?:max-width|margin-inline|sidebar|fullScreen|grid-template-columns|display:\s*flex)\b/i,
+  touch:
+    /safe-area-inset-\w+|visualViewport|virtualKeyboard|touchstart|touch-action|ontouchstart/i,
+  ssr: /\b(?:nuxt|next|useRequestHeaders|useSSRContext|onMounted|hydrateRoot|import\.meta\.client|process\.client)\b/,
+}
 const signals = {
   i18n: /useI18n|useTranslations?\b|useIntl|defineI18nConfig|createI18n|Trans\b|\blocalize\b|\bi18n(?:ext)?\b|\$t\(|\bt\(|\bintl\.formatMessage|vue-i18n|react-intl|next-intl|\/_?locales?\/|\/(?:_localize|messages|translations)\/|\btranslate\(/,
   styling:
@@ -42,11 +58,13 @@ export function conventions(
 ) {
   const keys = Object.keys(signals) as Key[]
   const found = new Map<Key, Set<string>>(keys.map((k) => [k, new Set()]))
-  const hints = Object.entries(localeHints).map(([name, pattern]) => ({
-    name,
-    pattern,
-    evidence: new Set<string>(),
-  }))
+  const hints = Object.entries({ ...localeHints, ...responsiveHints }).map(
+    ([name, pattern]) => ({
+      name,
+      pattern,
+      evidence: new Set<string>(),
+    }),
+  )
   function scan(path: string, body: string) {
     const source = '/' + path + '\n' + body
     for (const { name, pattern, evidence } of hints) {
@@ -134,6 +152,11 @@ export function conventions(
           evidence.push(...item.evidence)
       }
     }
+    if (key === 'styling' && !evidence.length) {
+      for (const item of hints)
+        if (Object.hasOwn(responsiveHints, item.name) && item.name !== 'ssr')
+          evidence.push(...item.evidence)
+    }
     const status = confirmed
       ? 'confirmed'
       : evidence.length
@@ -141,8 +164,16 @@ export function conventions(
         : 'unknown'
     return [key, { status, evidence, confirmed }] as const
   })
-  const i18n = Object.fromEntries(
-    hints.map(({ name, evidence }) => [name, [...evidence]]),
-  )
-  return { truncated, items: Object.fromEntries(entries), i18n }
+  const group = (patterns: Record<string, RegExp>) =>
+    Object.fromEntries(
+      hints
+        .filter((item) => Object.hasOwn(patterns, item.name))
+        .map(({ name, evidence }) => [name, [...evidence]]),
+    )
+  return {
+    truncated,
+    items: Object.fromEntries(entries),
+    i18n: group(localeHints),
+    responsive: group(responsiveHints),
+  }
 }

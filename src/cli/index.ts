@@ -237,6 +237,7 @@ cli
   .requiredOption('--case <id>')
   .requiredOption('--result <pass|fail>')
   .requiredOption('--file <name>')
+  .option('--target <target>', '界面人工证据所属端 mobile 或 desktop')
   .option('--real')
   .action((opts) => {
     const t = current()

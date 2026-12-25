@@ -43,7 +43,7 @@ test('release scan limits line matches to additions without exposing source or a
   const { run, put, get, git, commit } = project()
   put('src/app.ts', 'console.log("unchanged")\nuseTranslation()\n')
   const { config } = run('init --shared')
-  expect(run('context').context.join()).not.toContain('styling.md')
+  expect(run('context').context.join()).toContain('styling.md')
   put(
     '.harness/config.yaml',
     stringify({

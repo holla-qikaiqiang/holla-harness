@@ -123,7 +123,8 @@ if (room) {
   try {
     const page = await browser.newPage({ viewport: cfg.verify.viewport })
     await page.goto(pathToFileURL(join(sources, 'design.svg')).href)
-    await page.screenshot({ path: join(sources, 'design.png') })
+    mkdirSync(join(sources, 'design'), { recursive: true })
+    await page.screenshot({ path: join(sources, 'design/mobile.png') })
   } finally {
     await browser.close()
   }
@@ -144,7 +145,7 @@ if (room) {
     )
     writeFileSync(
       join(folder, 'design.md'),
-      '设计稿为本地示范图，视口 390 × 844。',
+      '移动端使用本地示范图，视口 390 × 844。PC 沿用页面风格推导左右布局，无独立设计稿。',
     )
     writeFileSync(
       join(folder, 'plan.md'),
@@ -188,7 +189,7 @@ if (room) {
       '支持编辑昵称和简介。',
       '脱敏离线 PRD、技术方案及设计图 v1。',
       '实现编辑、保存、回显，不接入生产 API。',
-      '在已有 Vue 单页中扩展表单。',
+      '在已有 Vue 单页中扩展表单。移动端纵向排列，PC 分栏，跨断点保留草稿。',
       '加载个人资料，编辑后保存并展示结果。',
       'R1 昵称去空白后为 2 至 20 个 Unicode 码点，简介可空且不超过 100 个码点。',
       'GET 与 PATCH /api/profile，字段 name 和 bio。',

@@ -11,3 +11,5 @@ description: 根据 Google Docs、Confluence 或离线需求，在前端任务�
 4. plan.md 写修改边界、复用点和测试步骤。按 acceptance 指南在 acceptance.yaml 建立独立可验证条件。纯 UI 或缺陷任务允许省略无关材料。
 
 提取 PRD、设计稿、文案表和评审中出现的用户文案与 Key，核实来源差异。涉及展示时加载 `holla skill show i18n`，保留翻译待办。
+
+提取两端入口、页面状态、布局与交互差异，按 responsive 和 figma 指南核对缺稿与业务冲突。

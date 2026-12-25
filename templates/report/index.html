@@ -24,6 +24,7 @@ details summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow
 .rule small{display:block}.meter{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px}.meter div{flex:1 1 160px}
 progress{display:block;width:100%;accent-color:#3746ed;height:10px;margin-top:5px}
 @media(max-width:670px){.grid,.rule{grid-template-columns:1fr}.rule{gap:6px}.rule .flag{justify-self:start}header,main{padding-inline:14px}.cards>div{padding:0 12px}}
+.warning,.incomplete,.skipped{background:#fff3d9;color:#915200}.grid>div{min-width:0}.shots img{max-height:380px;object-fit:contain;object-position:top}
 </style></head>
 <body><header><strong><b>H</b>Holla Harness</strong><time>{{at}}</time></header>
 <main><div class="row"><div><code>{{task.id}} / FRONTEND</code><h1>{{title}}</h1></div><span class="flag {{readiness}}">交付 · {{deliveryStatus}}</span></div>
@@ -52,6 +53,25 @@ progress{display:block;width:100%;accent-color:#3746ed;height:10px;margin-top:5p
 {{else}}<small>当前没有适用于本次验收的自审结论。文件数量与行数仅供定位。</small>{{/if}}
 {{/with}}
 {{/if}}</section>
+{{#if responsive}}
+<section><div class="row"><h2>分端验收</h2><span class="flag {{responsive.status}}">{{responsive.status}}</span></div>
+<div class="grid">
+{{#each responsive.targets}}
+<div><div class="row"><strong>{{name}} · {{viewport.width}} × {{viewport.height}}</strong><span class="flag {{status}}">{{checks}} · {{status}}</span></div>
+<p>布局 {{layout}}　交互 {{interaction}}</p>
+<p>国际化 · {{i18n.label}} {{i18n.verifiedLocales}}</p>
+<div class="sub">{{design}}</div>
+<div class="shots">
+<div>设计参考{{#if reference}}<a href="{{reference}}"><img alt="{{name}}设计参考" src="{{reference}}"></a>{{else}}<div class="empty">无对应设计图</div>{{/if}}</div>
+<div>实现截图{{#if image}}<a href="{{image}}"><img alt="{{name}}实现截图" src="{{image}}"></a>{{else}}<div class="empty">暂无对应截图</div>{{/if}}</div>
+</div>
+{{#if missingScreenshot}}<p class="flag">缺少本端截图证据</p>{{/if}}
+{{#each cases}}<div class="check"><div><code>{{id}}</code> · {{#if shared}}共享{{else}}专属{{/if}} · {{kind}} {{#if extraWidth}}· {{extraWidth}}px{{/if}}
+<small>{{detail}} {{#if image}}<a href="{{image}}">截图 ↗</a>{{/if}}</small></div><span class="flag {{status}}">{{status}}</span></div>{{/each}}
+</div>
+{{/each}}
+</div><p class="sub">浏览器模拟不能替代真机联调。截图供视觉核对，未自动判定设计一致。</p></section>
+{{/if}}
 <section><div class="row"><h2>国际化检查</h2><strong>{{i18n.label}}</strong></div>
 {{#with i18n}}
 {{#if reason}}<p>{{reason}}</p>{{/if}}
@@ -61,7 +81,7 @@ progress{display:block;width:100%;accent-color:#3746ed;height:10px;margin-top:5p
 {{#if added.length}}<div>新增　{{#each added}}<code>{{this}}</code>　{{/each}}</div>{{/if}}
 {{/if}}
 {{#if verifiedLocales.length}}<p>有通过用例的语言 · {{verifiedLocales}}</p>{{/if}}
-{{#each cases}}<div class="check"><div>{{id}} · {{title}}<small>{{locales}}</small></div><span class="flag {{status}}">{{status}}</span></div>{{/each}}
+{{#each cases}}<div class="check"><div>{{target}} {{id}} · {{title}}<small>{{locales}}</small></div><span class="flag {{status}}">{{status}}</span></div>{{/each}}
 {{#each pending}}<div class="check"><div><code>{{key}}</code> · {{locale}}<small>{{file}}　{{#if fallback}}回退至 {{fallback}}{{/if}}　{{caseId}}</small></div><span class="flag">{{#if verified}}回退已验，翻译待补{{else}}回退未验证{{/if}}</span></div>{{/each}}
 {{/with}}</section>
 <section><h2>工程规范与提测提醒 · {{findings.length}}</h2>
@@ -69,12 +89,12 @@ progress{display:block;width:100%;accent-color:#3746ed;height:10px;margin-top:5p
 {{#if loop}}<details open><summary>验证与修复记录 · {{loop.action}}</summary>
 {{#each loop.runs}}<div class="check"><div>{{#if repair}}修复后第 {{repair}} 轮{{else}}完整验证{{/if}} · {{deliveryStatus}}<small>{{at}} · 未通过 {{problems.length}} 项 {{problems}} · 已消除 {{fixed.length}} 项 {{fixed}}</small></div></div>{{/each}}</details>{{/if}}
 <div class="grid"><section><h2>验收明细</h2>
-{{#each rows}}<div class="check"><div>{{title}}{{#if expected}}<small>预期 {{expected}}</small>{{/if}}<small>{{id}} · {{detail}} {{#if image}}· <a href="{{image}}">查看截图 ↗</a>{{/if}}</small></div><span class="flag {{status}}">{{label}}</span></div>{{/each}}
+{{#each rows}}<div class="check"><div>{{title}}{{#if expected}}<small>预期 {{expected}}</small>{{/if}}<small>{{target}} {{#if extraWidth}}{{extraWidth}}px{{/if}} {{id}} · {{detail}} {{#if image}}· <a href="{{image}}">查看截图 ↗</a>{{/if}}</small></div><span class="flag {{status}}">{{label}}</span></div>{{/each}}
 {{#unless checks.length}}尚未定义功能用例{{/unless}}</section>
-<section><h2>页面对照</h2><div class="shots">
+<section>{{#if responsive}}<h2>验收范围</h2>{{else}}<h2>页面对照</h2><div class="shots">
 <div>设计参考{{#if design}}<a href="{{mode}}/design-reference.png"><img alt="设计参考" src="{{mode}}/design-reference.png"></a>{{else}}<div class="empty">未提供设计图</div>{{/if}}</div>
 <div>浏览器截图{{#if image}}<a href="{{image}}"><img alt="实现截图" src="{{image}}"></a>{{else}}<div class="empty">暂无截图</div>{{/if}}</div></div>
-<p class="sub">点击图片查看原尺寸。{{#if mock}}本轮仅验证模拟数据。{{else}}仅覆盖用例实际访问的测试接口。{{/if}}</p>{{#if peer}}<a href="{{other}}.html">另一模式 · {{other}} · {{peerLabel}} ↗</a>{{else}}<small>{{#if mock}}真实接口未验证{{else}}没有 Mock 记录{{/if}}</small>{{/if}}{{blocker}}</section></div>
+{{/if}}<p class="sub">点击图片查看原尺寸。{{#if mock}}本轮仅验证模拟数据。{{else}}仅覆盖用例实际访问的测试接口。{{/if}}</p>{{#if peer}}<a href="{{other}}.html">另一模式 · {{other}} · {{peerLabel}} ↗</a>{{else}}<small>{{#if mock}}真实接口未验证{{else}}没有 Mock 记录{{/if}}</small>{{/if}}{{blocker}}</section></div>
 <details><summary>代码变更 · {{changes.length}} 个文件 <span>＋</span></summary><p>HEAD <code>{{head}}</code></p>{{#each changes}}<code>{{this}}</code><br>{{/each}}</details>
 <p class="sub">仅反映本次运行。核对未通过项和视觉差异，确认后由开发者提交。正式目标 {{targets.production}}。</p>
 </main></body></html>

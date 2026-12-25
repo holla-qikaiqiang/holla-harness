@@ -25,3 +25,5 @@ export default {
 人工用例声明 manual: true。真实设备或后端专属用例声明 real: true，Mock 下保留未验。实际核实后将脱敏证据放在 root/local/<任务号>/evidence/，运行 `holla evidence --case AC-01 --result pass --file check.png`，失败填 fail。真实测试环境的 evidence 和 verify 均加 --real。禁止代填或复用其他版本的结论。代码和实现关联稳定后再收集证据。缺失证据保持未完成。最后按 verify-loop 指南复查。
 
 业务展示按 `holla skill show i18n` 在用例中注明 locales 和适用的 fallbackKeys。实际验证默认及代表性语言，按风险覆盖长文案和 RTL，无法执行的必要语言用例保留未完成状态。
+
+新界面任务按 `holla skill show responsive` 声明 targets，按端分别运行和留图。同一编号可在 cases.mjs 读取 target 与 viewport。分端人工证据使用 --target mobile 或 --target desktop。
