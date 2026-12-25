@@ -5,7 +5,7 @@ import { pkg } from '../config/index.js'
 export function documentChecks() {
   return {
     integrations:
-      '用 holla skill show documents 检查 Google Docs、Confluence、Figma 和 Zeplin。仅当前 Agent 通过本人 MCP 读取目标后才能确认访问权限。',
+      '用 holla skill show documents 检查 Google Docs、Confluence、Figma 和 Zeplin。先复用本人已授权的原生连接器、插件或 MCP 读取原目标。unverified 只表示 CLI 未验证会话，不能据此要求登录。',
     documents: {
       guideInstalled: existsSync(join(pkg, 'skills/documents/SKILL.md')),
       sessionAccess: 'unverified',
@@ -15,18 +15,21 @@ export function documentChecks() {
 
 // Only accept categories reported by the Agent. Never ingest MCP payloads.
 export const services = ['google', 'confluence', 'figma', 'zeplin'] as const
-type Service = (typeof services)[number]
+export type Service = (typeof services)[number]
 const readers = {
-  google:
-    'Google Workspace MCP 的 get_doc_as_markdown，或其他能读取正文的 Docs / Drive MCP',
-  confluence: 'mcp-atlassian 的 confluence_get_page',
-  figma: '可读取指定节点的 Figma MCP',
+  google: '能读取正文的 Google Docs / Drive 连接器、插件或 Workspace MCP',
+  confluence: '匹配目标实例的 Atlassian 连接器、插件或 mcp-atlassian',
+  figma: '可读取指定节点的 Figma 连接器、插件或 MCP',
   zeplin:
-    'Zeplin MCP（@zeplin/mcp-server@1.0.6），由本人在本机配置 ZEPLIN_ACCESS_TOKEN',
+    'Zeplin 连接器、插件或官方 MCP（@zeplin/mcp-server@1.0.6），由本人在本机配置 ZEPLIN_ACCESS_TOKEN',
 }
 const recovery = {
-  missing: (s: Service) => ['connect', '引导本人连接 ' + readers[s]],
-  unavailable: () => ['reload', '重载客户端或新开会话，再检查已配置的 MCP'],
+  missing: (s: Service) => [
+    'connect',
+    '先发现并试读现有工具。确无读取能力时用 holla connect 检查本机并引导连接 ' +
+      readers[s],
+  ],
+  unavailable: () => ['reload', '重载客户端或新开会话，再检查已配置的连接'],
   metadata: (s: Service) => [
     'require_content',
     '仅有元数据，请使用 ' + readers[s],
@@ -39,7 +42,10 @@ const recovery = {
   ],
   '401': (s: Service) =>
     s === 'confluence'
-      ? ['check_account', '本人核对个人 API 账号、凭据文件权限和 MCP 启动参数']
+      ? [
+          'check_account',
+          '原生连接由本人重新登录。自托管 Basic Auth 核对个人 API 账号、凭据文件权限和启动参数',
+        ]
       : ['reauthorize', '由本人在客户端重新授权当前工作账号'],
   '403': () => ['request_access', '请本人向文档所有者或空间管理员申请读取权限'],
   '404': () => ['check_target', '核对原链接、实例、目标 ID 和可见范围'],
@@ -56,19 +62,19 @@ const googleAuth = {
     action: 'reauthorize',
     retries: 0,
     guidance:
-      '暂停同账号的读取，引导本人通过 MCP 授权。等用户确认后按 auth_confirmed 处理，不保存授权链接或 state',
+      '暂停同账号的读取，引导本人通过当前连接授权。等用户确认后按 auth_confirmed 处理，不保存授权链接或 state',
   },
   auth_confirmed: {
     action: 'retry_same_account',
     retries: 1,
     guidance:
-      '用同一邮箱和原文档、标签页参数重试一次。仍需登录时按 auth_retry_failed 处理',
+      '用原连接、同一账号和原文档、标签页参数重试一次。仍需登录时按 auth_retry_failed 处理',
   },
   auth_retry_failed: {
     action: 'confirm_email',
     retries: 0,
     guidance:
-      '停止重试，问用户“你刚才授权用的是哪个邮箱？”不要猜邮箱。若相同则核对回调和连接',
+      '停止重试。仅工具要求明确邮箱时问用户“你刚才授权用的是哪个邮箱？”不要猜邮箱。无邮箱参数的连接直接核对客户端登录与回调',
   },
 }
 
@@ -77,7 +83,7 @@ const zeplinRecovery = new Map([
     '401',
     [
       'check_account',
-      '本人在本机核对 Zeplin Personal Access Token 有效期和环境变量，重载后重试原目标',
+      '本人重新登录原连接。Token 模式在本机核对 Zeplin Personal Access Token 有效期和环境变量，重载后重试原目标',
     ],
   ],
   [

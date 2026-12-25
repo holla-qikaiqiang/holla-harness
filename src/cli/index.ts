@@ -4,6 +4,7 @@ import { quality, recordQuality, readReview } from '../quality/index.js'
 import { Command } from 'commander'
 import { parse, stringify } from 'yaml'
 import { init, prepareProject } from '../init/index.js'
+import { connectionPlan } from '../context/connections.js'
 import { context, doctor } from '../context/index.js'
 import {
   diagnoseDocument,
@@ -147,6 +148,14 @@ cli
   .command('uninstall')
   .description('卸载用户级运行时与托管入口，保留项目资料')
   .action(() => print(uninstall()))
+cli
+  .command('connect <services...>')
+  .description(
+    '缺少会话工具时按需检查本机连接线索，服务 ' + services.join(' | '),
+  )
+  .requiredOption('--agent <client>', 'codex | claude | cursor | grok')
+  .option('--prepare', '本人确认后只为自托管 Confluence 创建私有空白模板')
+  .action((sources, opts) => print(connectionPlan(sources, opts)))
 cli
   .command('doctor')
   .option('--user', '检查用户级 CLI 和 Agent 入口')

@@ -129,6 +129,7 @@ test('user install, repeated install, add agents, remove only managed entries', 
   expect(run('skill list', 0, true)).toEqual(
     expect.arrayContaining([
       'documents',
+      'connections',
       'release-check',
       'verify-loop',
       'simplify',
@@ -142,7 +143,7 @@ test('user install, repeated install, add agents, remove only managed entries', 
   expect(run('skill show coding', 0, true)).toEqual(
     readFileSync('skills/coding/SKILL.md', 'utf8'),
   )
-  for (const skill of ['design', 'zeplin', 'figma'])
+  for (const skill of ['design', 'zeplin', 'figma', 'connections'])
     expect(run('skill show ' + skill, 0, true)).toEqual(
       readFileSync('skills/' + skill + '/SKILL.md', 'utf8'),
     )

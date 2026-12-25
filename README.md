@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.9.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.10.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
@@ -41,7 +41,7 @@ npm run demo
 
 > 开发 PROFILE-001 编辑个人资料。PRD、Confluence 技术文档和 Figma 见下方链接。按项目规则创建分支，优先用 Mock 验收，给我报告和待确认项。
 
-也可直接让 Agent 只读分析资料，无需建分支。v1.3.0 起，Agent 按[文档指南](skills/documents/SKILL.md)使用本人的 Google Docs / Drive、Confluence、Figma 或 Zeplin MCP。首次连接请按[个人授权说明](INSTALL.md#首次读取文档)操作。团队共享规则由负责人审阅 `holla sync --shared --dry-run` 后同步。
+也可直接让 Agent 只读分析资料，无需建分支。v1.3.0 起，Agent 按[文档指南](skills/documents/SKILL.md)通过本人已授权的原生连接器、插件或 MCP 读取 Google Docs / Drive、Confluence、Figma 或 Zeplin。首次连接请按[个人授权说明](INSTALL.md#首次读取文档)操作。团队共享规则由负责人审阅 `holla sync --shared --dry-run` 后同步。
 
 v1.5.0 起，单独的 `holla init` 默认个人模式。原先用裸命令生成团队文件的脚本请改为 `holla init --shared`。已有团队配置无需重新初始化。
 
@@ -52,6 +52,8 @@ v1.5.0 起，单独的 `holla init` 默认个人模式。原先用裸命令生�
 `holla start LIVE-MASK-BAN` 默认生成 `feature/live-mask-ban`。已有分支保持原名，可按[迁移指南](docs/git-workflow.md#从旧长分支迁移)预览本地改名。
 
 ### 团队编码规范
+
+v1.10.0 优先使用当前 Agent 已能读取资料的个人连接。只有缺少连接或登录失效时才进入[首次接入与授权](skills/connections/SKILL.md)。无需提前配置所有平台。
 
 v1.9.0 支持混合设计来源。例如移动端提供 Zeplin Screen 分享链接，PC 提供 Figma 节点链接。按端与状态核对规格、交互和视觉证据。查看[设计分析](skills/design/SKILL.md)、[Zeplin 个人授权](skills/zeplin/SKILL.md)及[设计验收](docs/verification.md#设计验收)。
 
