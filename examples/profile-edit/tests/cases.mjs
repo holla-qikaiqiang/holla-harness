@@ -36,6 +36,13 @@ export default {
     const { name, bio } = await open(p)
     assert.equal(await name.inputValue(), '林夏')
     assert.equal(await bio.inputValue(), '周末去海边散步。')
+    await p.page.getByLabel('语言').selectOption('en')
+    assert.equal(await p.page.title(), 'Edit profile')
+    assert.equal(await p.page.getByLabel('Nickname').inputValue(), '林夏')
+    assert.equal(
+      await p.page.getByLabel('Bio').inputValue(),
+      '周末去海边散步。',
+    )
   },
   'AC-02': async (p) => {
     const { name, save, profile } = await open(p)
@@ -90,6 +97,13 @@ export default {
     assert(await status.evaluate((el) => el.classList.contains('error')))
     assert.equal(await name.inputValue(), '小岛')
     assert(await button.isEnabled())
+    await p.page.getByLabel('语言').selectOption('en')
+    assert.equal(
+      await status.textContent(),
+      'Could not save. Please try again.',
+    )
+    assert.equal(await p.page.getByLabel('Nickname').inputValue(), '小岛')
+    await p.page.getByLabel('Language').selectOption('zh')
     await save()
     assert.equal(
       await status.evaluate((el) => el.classList.contains('error')),

@@ -10,7 +10,7 @@
 
 ## 识别工程约束
 
-运行 `holla context --json` 查看 facts.conventions.items。init 和 sync 仅在发现线索时新建 i18n、styling 和 integrations 文档。扫描基于依赖名、脚本名、Git 文件列表及目标应用的常见源文件。最多读取约 12 MiB，单文件超过 512 KiB 只检查路径。truncated 表示扫描不完整。候选线索不能证明所有调用点都适用。
+运行 `holla context --json` 查看 facts.conventions.items。init 和 sync 默认生成 context/i18n.md。styling 和 integrations 文档按识别结果生成。facts.conventions.i18n 提供目标应用的语言资源、默认与回退语言、支持语言、同步工具、格式化和布局方向线索。缺少证据时保留待核实项。扫描基于依赖名、脚本名、Git 文件列表及目标应用的常见源文件。最多读取约 12 MiB，单文件超过 512 KiB 只检查路径。truncated 表示扫描不完整。候选线索不能证明所有调用点都适用。
 
 - unknown 表示未发现证据。项目不必为此引入依赖。
 - candidate 需核对相邻页面、构建配置或询问项目维护者。
@@ -79,9 +79,27 @@ reports/<任务号>/index.html 与 result.json 展示当前报告。status 表�
 
 验收设计、实现关联、业务验证均以规则总数为分母，分别统计有关联用例、所有映射文件存在、关联用例非空且全通过的规则数。STALE 的覆盖率仅代表历史运行。报告中的 Mock 通过只覆盖模拟范围。缺少设计对照、真实服务和设备联调时另行说明，必须完成的项目应显式声明为用例。
 
+## 国际化验收
+
+业务项目默认检查本次改动中的可见文案。即使项目使用自定义国际化封装，release-check 也会提示疑似硬编码。逐行扫描无法判断完整渲染语义，跨行模板、变量来源及翻译动态拼接仍需 Agent 复核。确认存在硬编码、裸 Key、参数错误或切换后未更新时，通过失败用例或质量 BLOCKER 阻塞交付。
+
+在 acceptance.yaml 为语言用例声明实际断言的 locales。默认语言加一种代表性语言，按项目追加长文案或 RTL。需要回退的用例同时声明 fallbackKeys。下面的 R5 指任务中已定义的展示规则。
+
+```yaml
+cases:
+  - {id: LANG, title: 中英文动态计数和长提示均可见, rules: [R5], locales: [zh, en]}
+  - {id: FALLBACK, title: 英文缺失重试文案时回退中文, rules: [R5], locales: [en], fallbackKeys: [retry]}
+```
+
+通过项目入口切换语言，在 cases.mjs 中逐项断言。浏览器执行器复用现有用例，声明 locales 本身不会改变浏览器语言。人工验收沿用 manual 和 evidence。项目环境无法切换第二种语言时保留必要用例和缺口。
+
+在最终快照的完整 quality record 输入中增加 [i18n 摘要](../skills/i18n/SKILL.md#交付清单)。方法、默认语言、复用和新增 Key 由 Agent 核实。待补项按语言填写 key、file、locale，已验证回退时附 fallback 和 caseId。不得手填测试状态。纯逻辑无展示影响时可注明不适用及理由。
+
+HTML 和 result.json 的 i18n 汇总同一快照的语言用例和待补清单。每条待补项需有实际通过的同语言、同 Key 回退用例。合法回退保留 WARNING，缺少必要语言或回退证据为 INCOMPLETE，已运行的语言用例失败则 BLOCKED。旧任务未声明语言用例且没有国际化摘要时显示未统计，过期时不沿用旧结论。其他交付约束仍然生效。
+
 ## 示例和试点
 
-源码仓库中运行 `npm run setup` 后执行 `npm run demo:room`。脚本在临时项目故意引入两个时序缺陷，再恢复参考实现并复查。它打印修复前后两份报告，使用 Playwright Clock 模拟时间和本地事件，不接入设备或真实服务。Vitest Fake Timers 示例在 tests/unit/room.test.ts。演示中的批准仅用于合成资料。
+源码仓库中运行 `npm run setup` 后执行 `npm run demo:room`。脚本在临时项目故意引入两个时序缺陷和一次裸 Key 回归，再恢复参考实现并复查。回退通过后仍有待补英文翻译，最终应显示 READY_WITH_WARNINGS。它打印修复前后两份报告，使用 Playwright Clock 模拟时间和本地事件，不接入设备或真实服务。Vitest Fake Timers 示例在 tests/unit/room.test.ts。演示中的批准仅用于合成资料。
 
 试点选择实时通信、普通业务页、公共组件库各一项。每项从相同提交复制三份隔离工作区，固定模型、客户端、需求资料和用户决策，分别用原生 Agent、v1.3.0、v1.4.0 完成。由独立评审者按同一份隐藏回归清单核对。单独记录环境阻塞和开发者联调改动。内部记录表每种组合填一行，未经脱敏不得公开。
 

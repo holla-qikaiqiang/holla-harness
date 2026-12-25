@@ -62,14 +62,64 @@ export default {
   },
   async LANG(args) {
     const page = await enter(args)
-    await page.locator('#lang').dispatchEvent('click')
+    await page.clock.runFor(300_000)
+    assert.equal(await page.locator('#messages').textContent(), '提醒 · 1')
+    await page.selectOption('#lang', 'en')
+    assert.equal(await page.locator('#messages').textContent(), 'Alerts · 1')
+    assert.equal(
+      await page.getByRole('alert').textContent(),
+      'Is everyone still here? Please confirm whether the room should stay open.',
+    )
+    assert(await alert(page))
     assert.equal(await page.locator('#status').textContent(), 'Quiet time')
     for (const width of [360, 1024]) {
       await page.setViewportSize({ width, height: 780 })
+      assert(
+        await page
+          .locator('[role=alert]')
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+      )
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      )
       const labels = await page
         .locator('label')
         .evaluateAll((nodes) => nodes.map((n) => n.offsetTop))
       assert.equal(labels[0] === labels[1], width > 520)
+    }
+  },
+  async FALLBACK(args) {
+    const page = await enter(args)
+    await page.selectOption('#lang', 'en')
+    await page.selectOption('#kai', 'invalid')
+    assert.equal(
+      await page.locator('#status').textContent(),
+      'Waiting for data',
+    )
+    assert.equal(await page.locator('#retry').textContent(), '请检查麦克风连接')
+    await page.selectOption('#kai', 'quiet')
+    assert.equal(await page.locator('#retry').textContent(), '')
+  },
+  async RTL(args) {
+    const page = await enter(args)
+    await page.setViewportSize({ width: 1024, height: 780 })
+    for (const locale of ['ar', 'zh']) {
+      await page.selectOption('#lang', locale)
+      const rtl = locale === 'ar'
+      assert.equal(
+        await page.locator('html').getAttribute('dir'),
+        rtl ? 'rtl' : 'ltr',
+      )
+      assert.equal(
+        await page.locator('#status').textContent(),
+        rtl ? 'مدة الصمت' : '连续静默',
+      )
+      const columns = await page
+        .locator('label')
+        .evaluateAll((nodes) => nodes.map((n) => n.offsetLeft))
+      assert.equal(columns[0] > columns[1], rtl)
     }
   },
 }

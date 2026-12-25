@@ -2,6 +2,7 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { dirname, extname } from 'node:path'
 import { z } from 'zod'
 import { config, local, read, save } from '../config/index.js'
+import { localeReview } from '../verification/i18n.js'
 import { git } from '../git/command.js'
 import type { Task } from '../task/index.js'
 import type { Check } from '../verification/index.js'
@@ -83,6 +84,7 @@ const note = z
   .regex(/^[^\r\n]+$/)
 const review = z.strictObject({
   snapshot: z.string().regex(/^[a-f0-9]{64}$/),
+  i18n: localeReview.optional(),
   scope: z.array(note).min(1).max(50),
   improvements: z.array(note).max(50),
   findings: z
@@ -111,10 +113,16 @@ function parseReview(raw: string, saved: boolean) {
 
 export function readReview(t: Task, snapshot: string) {
   const raw = read(local(reviewPath(t)))
-  if (!raw) return { status: 'unreviewed', label: '未评审', findings: [] }
+  if (!raw)
+    return {
+      status: 'unreviewed',
+      label: '未评审',
+      i18n: undefined,
+      findings: [],
+    }
   const record = parseReview(raw, true)
   if (record.snapshot !== snapshot)
-    return { status: 'stale', label: '已过期', findings: [] }
+    return { status: 'stale', label: '已过期', i18n: undefined, findings: [] }
   return { ...record, status: 'reviewed', label: '已评审' }
 }
 

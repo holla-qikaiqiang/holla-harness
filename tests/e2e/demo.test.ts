@@ -48,7 +48,9 @@ test.runIf(process.env.HOLLA_E2E === '1')(
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     )
     expect(output).toContain('预置缺陷 BLOCKED')
-    expect(output).toContain("checks: '6/6'")
+    expect(output).toContain("checks: '8/8'")
+    expect(output).toContain('FALLBACK')
+    expect(output).toContain('READY_WITH_WARNINGS 回退验证通过，翻译待补')
     expect(output).toContain("action: 'done'")
   },
   90000,

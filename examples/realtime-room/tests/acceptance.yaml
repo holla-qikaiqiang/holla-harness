@@ -11,4 +11,6 @@ cases:
   - {id: INVALID, title: 无效数据打断累计并等待新样本, rules: [R3]}
   - {id: ACTIVE, title: 第二位成员活动后从零重新累计, rules: [R3]}
   - {id: ROLE, title: 撤销房主后旧消息和重复消息不能恢复权限, rules: [R4]}
-  - {id: LANG, title: 手机单列和桌面双列可切换英文, rules: [R5]}
+  - {id: LANG, title: 中英文切换后计数和长提醒正确，窄屏不溢出, rules: [R5], locales: [zh, en]}
+  - {id: FALLBACK, title: 英文缺少麦克风提示时回退中文, rules: [R5], locales: [en], fallbackKeys: [retry]}
+  - {id: RTL, title: 阿拉伯语布局镜像且切换后恢复, rules: [R5], locales: [ar, zh]}

@@ -52,6 +52,18 @@ progress{display:block;width:100%;accent-color:#3746ed;height:10px;margin-top:5p
 {{else}}<small>当前没有适用于本次验收的自审结论。文件数量与行数仅供定位。</small>{{/if}}
 {{/with}}
 {{/if}}</section>
+<section><div class="row"><h2>国际化检查</h2><strong>{{i18n.label}}</strong></div>
+{{#with i18n}}
+{{#if reason}}<p>{{reason}}</p>{{/if}}
+{{#if method}}<p>翻译方式 · {{method}}　默认语言 · {{defaultLocale}}</p>
+<p>复用 Key {{reused.length}}　新增 Key {{added.length}}　待补翻译 {{pending.length}}</p>
+{{#if reused.length}}<div>复用　{{#each reused}}<code>{{this}}</code>　{{/each}}</div>{{/if}}
+{{#if added.length}}<div>新增　{{#each added}}<code>{{this}}</code>　{{/each}}</div>{{/if}}
+{{/if}}
+{{#if verifiedLocales.length}}<p>有通过用例的语言 · {{verifiedLocales}}</p>{{/if}}
+{{#each cases}}<div class="check"><div>{{id}} · {{title}}<small>{{locales}}</small></div><span class="flag {{status}}">{{status}}</span></div>{{/each}}
+{{#each pending}}<div class="check"><div><code>{{key}}</code> · {{locale}}<small>{{file}}　{{#if fallback}}回退至 {{fallback}}{{/if}}　{{caseId}}</small></div><span class="flag">{{#if verified}}回退已验，翻译待补{{else}}回退未验证{{/if}}</span></div>{{/each}}
+{{/with}}</section>
 <section><h2>工程规范与提测提醒 · {{findings.length}}</h2>
 {{#each findings}}<div class="check"><div>{{category}}<small>{{file}}{{#if line}} · L{{line}}{{/if}}</small></div><span class="flag {{level}}">{{level}}</span></div>{{else}}未发现规则命中，业务语义仍需核对。{{/each}}</section>
 {{#if loop}}<details open><summary>验证与修复记录 · {{loop.action}}</summary>

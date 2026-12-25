@@ -132,10 +132,14 @@ test('user install, repeated install, add agents, remove only managed entries', 
       'release-check',
       'verify-loop',
       'simplify',
+      'i18n',
     ]),
   )
   expect(run('skill show coding', 0, true)).toEqual(
     readFileSync('skills/coding/SKILL.md', 'utf8'),
+  )
+  expect(run('skill show i18n', 0, true)).toEqual(
+    readFileSync('skills/i18n/SKILL.md', 'utf8'),
   )
   expect(run('skill show simplify', 0, true)).toContain('quality record')
   for (const name of ['form', 'list', 'dialog', 'room', 'im', 'i18n']) {

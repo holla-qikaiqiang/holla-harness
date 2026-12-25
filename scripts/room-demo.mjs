@@ -3,7 +3,14 @@ import { join, dirname } from 'node:path'
 import assert from 'node:assert/strict'
 import { parse } from 'yaml'
 
-export function demoRoom({ cwd, folder, sources, run, confirmDemo }) {
+export function demoRoom({
+  cwd,
+  folder,
+  sources,
+  run,
+  confirmDemo,
+  recordReview,
+}) {
   const { rules, cases } = parse(
     readFileSync(join(folder, 'acceptance.yaml'), 'utf8'),
   )
@@ -23,7 +30,7 @@ export function demoRoom({ cwd, folder, sources, run, confirmDemo }) {
     '成员每秒反馈状态，角色消息有递增序号。',
     '房主有效时才累计。',
     '拒绝过时消息，无效采样重置。',
-    '原生控件，双语词表。',
+    '原生控件，中文为默认语言，英文 retry 缺失时回退中文，阿拉伯语使用 RTL。',
     '本地模拟，设备未验证。',
     '无待决项。',
     '实现计时、角色、文案与布局。',
@@ -56,6 +63,9 @@ export function demoRoom({ cwd, folder, sources, run, confirmDemo }) {
       .replace('time - joined < grace', 'false')
       .replace('|| !valid ||', '||'),
   )
+  const app = join(cwd, 'app.js')
+  const localized = readFileSync(app, 'utf8')
+  writeFileSync(app, localized.replace('?? copy.zh[key]', '?? key'))
   let failed
   try {
     run('verify')
@@ -64,7 +74,7 @@ export function demoRoom({ cwd, folder, sources, run, confirmDemo }) {
     failed = JSON.parse(error.stdout)
   }
   assert.equal(failed?.deliveryStatus, 'BLOCKED')
-  for (const id of ['WAIT', 'INVALID'])
+  for (const id of ['WAIT', 'INVALID', 'FALLBACK'])
     assert.ok(failed.loop.runs[0].problems.includes(id))
   const before = dirname(failed.path) + '-before'
   cpSync(dirname(failed.path), before, { recursive: true })
@@ -74,11 +84,41 @@ export function demoRoom({ cwd, folder, sources, run, confirmDemo }) {
     failed.loop.runs[0].problems,
     before + '/index.html',
   )
+  assert.equal(failed.i18n.status, 'blocked')
+  writeFileSync(app, localized)
   writeFileSync(file, reference)
   const repaired = run('verify', '--repair')
-  assert.equal(repaired.checks, '6/6')
+  assert.equal(repaired.checks, '8/8')
   assert.equal(repaired.loop.action, 'done')
   assert.equal(repaired.loop.runs.at(-1).repair, 1)
   console.log('恢复参考实现', repaired)
-  console.log(run('finish').suggestion)
+  recordReview({
+    snapshot: repaired.quality.snapshot,
+    scope: ['演示自审 · 默认语言、动态计数、长文案、RTL 和缺失翻译'],
+    improvements: ['修复用户看到裸 Key 的问题'],
+    findings: [],
+    i18n: {
+      method: 'translate',
+      defaultLocale: 'zh',
+      reused: ['duration', 'alerts', 'prompt'],
+      added: ['retry'],
+      pending: [
+        {
+          key: 'retry',
+          locale: 'en',
+          fallback: 'zh',
+          file: 'app.js',
+          caseId: 'FALLBACK',
+        },
+      ],
+    },
+  })
+  const result = run('finish')
+  assert.equal(result.deliveryStatus, 'READY_WITH_WARNINGS')
+  assert.equal(result.lastRun.i18n.pending[0].verified, true)
+  console.log(
+    result.deliveryStatus,
+    result.lastRun.i18n.label,
+    result.suggestion,
+  )
 }

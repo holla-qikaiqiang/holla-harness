@@ -253,6 +253,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     const old = read(local(file))
     const capability = detected.conventions.items[key]
     if (
+      key !== 'i18n' &&
       capability.status === 'unknown' &&
       !old.includes('<!-- holla-harness:start -->')
     )
@@ -261,7 +262,11 @@ export async function init(opts: Flags, sync = false, interactive = false) {
       file,
       managed(
         old,
-        template('context/' + key + '.md', { ...data, ...capability }),
+        template('context/' + key + '.md', {
+          ...data,
+          ...capability,
+          localeHints: detected.conventions.i18n,
+        }),
       ),
     )
   }

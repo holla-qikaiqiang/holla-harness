@@ -2,7 +2,6 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { config, local, save } from '../config/index.js'
 import { git } from '../git/command.js'
-import { detect } from '../detector/index.js'
 import { current, snapshot } from '../task/index.js'
 
 export type Finding = {
@@ -34,8 +33,35 @@ const checks: [string, RegExp][] = [
     /https?:\/\/(?:localhost|127\.0\.0\.1|(?:test|staging|dev)[.-])/i,
   ],
 ]
-const visible =
-  />[\t ]*[A-Za-z\u3400-\u9fff][^<>{}]*<|(?:placeholder|aria-label|title|label|message|text|description|body)\s*[:=]\s*['"][A-Za-z\u3400-\u9fff]|\b(?:toast|alert)\(\s*['"]/i
+// Only match probable display strings. Code review decides whether they need translation.
+const displayText =
+  /<[\w.-]+(?:\s[^<>]*)?>[^<>{}]{0,100}\p{L}[^<>{}]{0,500}<|\{\s*['"`][^'"`]{0,100}\p{L}[^'"`]{0,500}['"`]\s*\}/u
+const displayProp =
+  /(?<![\w:-])(?:placeholder|aria-label|aria-description|alt|title|label|message|text|description|confirmButtonText|cancelButtonText|errorMessage|textContent|innerText)\s*[:=]\s*\{?\s*['"`][^'"`]{0,80}\p{L}/iu
+const displayCall =
+  /\b(?:show(?:Success|Fail|Loading)?Toast|toast|alert|confirm|prompt|showDialog|showConfirmDialog|message|notify|notification|modal|dialog|ElMessage|ElMessageBox|showSuccess|showError)(?:\.(?:success|error|warning|info|warn|fail|confirm|alert|open))?\s*\(\s*['"`][^'"`]*\p{L}/iu
+export function visibleCopy(code: string) {
+  if (/^\s*(?:\/\/|\/\*|\*|<!--|console\.|logger\.|enum\b|import\b)/.test(code))
+    return false
+  return (
+    displayText.test(code) || displayProp.test(code) || displayCall.test(code)
+  )
+}
+function isDisplaySource(file: string) {
+  if (/\.(?:vue|svelte|[cm]?[jt]sx|html)$/i.test(file)) return true
+  if (!/\.(?:[cm]?[jt]s|json)$/i.test(file)) return false
+  if (
+    /(?:^|\/)(?:package\.json|_?locales?\/|_localize\/|translations\/|languages?\/|lang\/|i18n\/)/i.test(
+      file,
+    )
+  )
+    return false
+  // A messages route can contain application code as well as translation dictionaries.
+  return !/(?:^|\/)messages(?:\.[cm]?[jt]s|\.json|\/(?:.*\.json|[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*\.[cm]?[jt]s))$/i.test(
+    file,
+  )
+}
+
 function addedLines(
   path: string,
   revision: string,
@@ -69,11 +95,6 @@ function addedLines(
 export function releaseCheck() {
   const t = current(),
     c = config()
-  const conventions = detect(
-    c.project.app,
-    undefined,
-    c.conventions,
-  ).conventions
   const tracked = git(
     'diff',
     '--no-renames',
@@ -110,19 +131,20 @@ export function releaseCheck() {
       const info = lstatSync(local(file), { throwIfNoEntry: false })
       if (!info) continue
       if (!info.isFile() || info.size > 1024 * 1024) throw Error()
-      if (
+      const generated =
         /(?:^|\/)(?:__mocks__|mocks?|generated)\/|(?:\.generated|\.mock)\./i.test(
           file,
         ) ||
         /@generated|do not edit|自动生成/i.test(
           readFileSync(local(file), 'utf8').slice(0, 2048),
         )
-      )
+      if (generated)
         findings.push({
           file,
           level: 'WARNING',
           category: '请核对生成文件维护方式或 Mock 是否进入构建',
         })
+      const scanCopy = !generated && isDisplaySource(file)
       for (const [line, code] of addedLines(
         file,
         t.revision,
@@ -131,7 +153,7 @@ export function releaseCheck() {
         for (const [category, pattern] of checks)
           if (pattern.test(code))
             findings.push({ file, line, category, level: 'WARNING' })
-        if (conventions.items.i18n.status !== 'unknown' && visible.test(code))
+        if (scanCopy && visibleCopy(code))
           findings.push({
             file,
             line,

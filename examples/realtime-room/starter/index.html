@@ -18,12 +18,14 @@ section{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 label{background:white;border-radius:16px;padding:18px;font-weight:600}
 select,button{border:1px solid #c2d4cd;border-radius:10px;padding:10px;background:#fff;color:inherit;font:inherit}
 select{display:block;width:100%;margin-top:10px}
+nav select{width:auto;margin:0}
+#retry:empty{display:none}
 footer{margin-top:24px;font-size:14px}
 @media(max-width:520px){section{grid-template-columns:1fr}header{padding:22px}main{margin:0 auto}}
 </style>
 <main>
-<nav>◉ QUIET ROOM / 02 <button id="lang">EN</button></nav>
-<header><h1 id="status"></h1><output>00:00</output><progress max="300000"></progress><p role="alert" hidden></p></header>
+<nav><span>◉ QUIET ROOM / 02</span><span id="lang-label" hidden></span><select id="lang" aria-labelledby="lang-label"></select></nav>
+<header><h1 id="status"></h1><output>00:00</output><progress max="300000"></progress><p id="retry"></p><p role="alert" hidden></p></header>
 <section><label>01 · Kai<select id="kai"></select></label><label>02 · Lin<select id="lin"></select></label></section>
 <footer><button id="role"></button><span id="messages" aria-live="polite"></span></footer>
 </main>

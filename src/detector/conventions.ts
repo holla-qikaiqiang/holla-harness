@@ -2,8 +2,22 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { optionalGit } from '../git/command.js'
 import { local, type Config } from '../config/index.js'
 
+// Keep hints separate so a frequent translation call cannot crowd out configuration.
+const localeHints = {
+  resources: /\/(?:_localize|_?locales?|messages|translations|i18n)\//i,
+  defaults:
+    /\b(?:defaultLocale|fallbackLocale|fallbackLng|defaultLanguage|locale|lng)['"]?\s*[:=]\s*['"][a-z]{2,3}(?:[-_][a-z0-9]{2,8})*['"]/i,
+  supported:
+    /\b(?:supportedLocales|supportedLngs|locales|languages)['"]?\s*[:=]\s*\[\s*(?:['"][a-z]{2,3}(?:[-_][a-z0-9]{2,8})*['"]\s*(?:,\s*)?){1,40}\]/i,
+  maintenance:
+    /\b(?:crowdin|lokalise|phraseapp|locize|transifex|i18n:(?:pull|push|sync|build|generate|extract))\b/i,
+  formatting:
+    /Intl\.(?:NumberFormat|DateTimeFormat|PluralRules|RelativeTimeFormat)|\b(?:formatCurrency|formatNumber|formatDate|formatTime)\b/,
+  direction:
+    /\b(?:isRTL|dir\s*=\s*['"](?:rtl|ltr)['"]|direction:\s*(?:rtl|ltr))|\[dir=rtl\]/i,
+}
 const signals = {
-  i18n: /useI18n|useTranslation|\blocalize\b|\bi18n(?:ext)?\b|\$t\(|\bt\(|\bintl\.formatMessage|vue-i18n|react-intl|next-intl|\/_?locales?\/|\/_localize\//,
+  i18n: /useI18n|useTranslations?\b|useIntl|defineI18nConfig|createI18n|Trans\b|\blocalize\b|\bi18n(?:ext)?\b|\$t\(|\bt\(|\bintl\.formatMessage|vue-i18n|react-intl|next-intl|\/_?locales?\/|\/(?:_localize|messages|translations)\/|\btranslate\(/,
   styling:
     /\.s?css\b|lang=['"](?:scss|sass|less|stylus)['"]|\.pc\.less\b|\.less\b|\.styl\b|@media|--[\w-]+:|wrapPcLessInMediaQuery|tailwindcss|sass|postcss/,
   components: /\b(?:Toast|Dialog|Modal|Popup|MessageBox)\b|\/components\//i,
@@ -28,21 +42,43 @@ export function conventions(
 ) {
   const keys = Object.keys(signals) as Key[]
   const found = new Map<Key, Set<string>>(keys.map((k) => [k, new Set()]))
+  const hints = Object.entries(localeHints).map(([name, pattern]) => ({
+    name,
+    pattern,
+    evidence: new Set<string>(),
+  }))
   function scan(path: string, body: string) {
+    const source = '/' + path + '\n' + body
+    for (const { name, pattern, evidence } of hints) {
+      if (evidence.size >= 6) continue
+      for (const match of source.matchAll(
+        new RegExp(pattern, pattern.flags + 'g'),
+      )) {
+        evidence.add(
+          name === 'resources'
+            ? path
+            : path + ' · ' + match[0].replace(/\s+/g, ' '),
+        )
+        if (name === 'resources' || evidence.size >= 6) break
+      }
+    }
     for (const key of keys) {
       const hits = found.get(key)!
       if (hits.size >= 8) continue
       const pattern = new RegExp(signals[key], signals[key].flags + 'g')
-      for (const match of ('/' + path + '\n' + body).matchAll(pattern)) {
+      for (const match of source.matchAll(pattern)) {
         hits.add(path + ' · ' + match[0].trim())
         if (hits.size >= 8 || match.index > 65536) break
       }
     }
   }
   for (const name of dependencies) scan('package.json', name)
-  for (const name of scripts)
+  for (const name of scripts) {
+    if (/i18n|locales?|translations?|crowdin|lokalise/i.test(name))
+      scan('package.json', name)
     if (/codegen|generate|gen:|i18n:build/i.test(name))
       found.get('generated')!.add('package.json · ' + name)
+  }
   const paths = optionalGit(
     'ls-files',
     '--cached',
@@ -60,7 +96,9 @@ export function conventions(
       /(^|\/)(\.|node_modules\/|dist\/|coverage\/|vendor\/|tests?\/|__tests__\/)/.test(
         path,
       ) ||
-      !/\.(?:[cm]?[jt]sx?|vue|svelte|s?css|less|styl|json)$/.test(path) ||
+      !/\.(?:[cm]?[jt]sx?|vue|svelte|s?css|less|styl|json|ya?ml|html)$/.test(
+        path,
+      ) ||
       /(?:lock|package)\.json$/.test(path)
     )
       continue
@@ -86,6 +124,16 @@ export function conventions(
   const entries = keys.map((key) => {
     const evidence = Array.from(found.get(key)!)
     const confirmed = settings?.confirmed?.[key]
+    if (key === 'i18n' && !evidence.length) {
+      for (const item of hints) {
+        if (
+          ['defaults', 'supported', 'maintenance', 'resources'].includes(
+            item.name,
+          )
+        )
+          evidence.push(...item.evidence)
+      }
+    }
     const status = confirmed
       ? 'confirmed'
       : evidence.length
@@ -93,5 +141,8 @@ export function conventions(
         : 'unknown'
     return [key, { status, evidence, confirmed }] as const
   })
-  return { truncated, items: Object.fromEntries(entries) }
+  const i18n = Object.fromEntries(
+    hints.map(({ name, evidence }) => [name, [...evidence]]),
+  )
+  return { truncated, items: Object.fromEntries(entries), i18n }
 }

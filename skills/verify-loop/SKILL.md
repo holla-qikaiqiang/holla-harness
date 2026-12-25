@@ -17,3 +17,5 @@ description: 前端开发结束后主动核对规则、实现、测试和证据�
 7. 每次改动更新 implementation.json，重跑受影响测试、按新快照补齐必要证据，执行同模式同服务选项的 `holla verify --repair --json` 完整复查，核对回归。READY 后修改也使用 --repair。精简与修复共用最多三轮。已用三轮、limit、no_progress、连续两轮无进展时停止修改，汇总剩余问题。恢复时读取 local/<任务号>/verification-history.json，禁止用普通 verify、切模式或重开循环绕过限制。禁止删除失败测试、放宽验收、跳过检查、修改业务阈值或硬编码结果。
 8. 复核最终 diff，按 simplify 的格式执行 `holla quality record --json`，记录实际范围、主动优化及未解决的问题。按 release-check 核对提醒，联调改动单列。无新改动时无需重跑有效验证。
 9. 用 `holla finish --json` 汇总交付状态、覆盖率、修复与剩余风险，附报告路径。仅 READY 或 READY_WITH_WARNINGS 且业务复核无阻塞时建议提测。Mock 与真实联调分别说明。由开发者决定提交和发布。
+
+涉及界面、文案或格式化时，主动执行 `holla skill show i18n` 的多语言验证与记录流程。核实硬编码、裸 Key、回退和语言切换。完成后查看 finish 的 lastRun.i18n，报告待补翻译清单及未验证场景。

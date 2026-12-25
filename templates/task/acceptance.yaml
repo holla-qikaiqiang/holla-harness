@@ -8,4 +8,5 @@ title: {{id}}
 rules: []
 {{/if}}
 # 自动用例放在 cases.mjs。manual 为人工验收，real 要求真实测试环境。
+# 语言用例用 locales: [zh, en] 声明断言语言，回退用例加 fallbackKeys: [room.retry]。
 cases: []

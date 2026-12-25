@@ -15,6 +15,7 @@ import { specStatus } from '../spec/index.js'
 import { config, local, read, save } from '../config/index.js'
 import { current, dir, output, changeList, snapshot } from '../task/index.js'
 import { git } from '../git/command.js'
+import { internationalization } from './i18n.js'
 import { browser } from './browser.js'
 import { render } from '../report/index.js'
 
@@ -24,6 +25,8 @@ export type Check = {
   status: 'pass' | 'fail' | 'skipped' | 'blocked'
   detail: string
   image?: string
+  locales?: string[]
+  fallbackKeys?: string[]
   manual?: boolean
   real?: boolean
   evidence?: { file: string; digest: string; at: string }
@@ -151,11 +154,17 @@ export async function verify(opts: {
   const tracking = trace(t, doc, spec.revision, checks)
   const { findings, snapshot: after } = releaseCheck()
   const assessment = quality(t, after, scripts, tracking)
+  const i18n = internationalization(
+    checks,
+    assessment.review.i18n,
+    before !== after,
+  )
   const risks = [...findings, ...assessment.review.findings]
   const deliveryStatus = delivery(
     before === after ? status : 'stale',
     tracking,
     risks,
+    i18n.status,
   )
   const problems = [
     ...checks.filter((x) => x.status !== 'pass').map((x) => x.id),
@@ -163,6 +172,7 @@ export async function verify(opts: {
     ...(tracking?.rows ?? [])
       .filter((r) => !r.implemented || !r.cases.length)
       .map((r) => 'rule/' + r.id),
+    ...(i18n.status === 'incomplete' ? ['quality/i18n'] : []),
     ...qualityBlockers(assessment),
     ...findings
       .filter((x) => x.level === 'BLOCKER')
@@ -171,6 +181,7 @@ export async function verify(opts: {
   const loop = record(deliveryStatus, problems)
   const data = {
     quality: assessment,
+    i18n,
     tracking,
     coverage: tracking?.coverage ?? null,
     deliveryStatus,

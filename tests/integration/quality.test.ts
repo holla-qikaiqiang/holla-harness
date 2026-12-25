@@ -163,11 +163,13 @@ test('personal records stay outside the project', () => {
     JSON.stringify({
       snapshot,
       scope: ['view'],
+      i18n: { applicable: false, reason: '请求去重，无界面变化' },
       improvements: [],
       findings: [],
     }),
   )
   expect(run('quality', 0, env).review.status).toBe('reviewed')
+  expect(run('quality', 0, env).review.i18n.applicable).toBe(false)
   expect(existsSync(join(root, 'local/local/quality.json'))).toBe(true)
   expect(existsSync(join(cwd, '.harness'))).toBe(false)
 }, 20000)

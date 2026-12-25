@@ -1,3 +1,4 @@
+import { locale } from '../verification/i18n.js'
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
 import { z } from 'zod'
@@ -21,6 +22,8 @@ export const criteria = z.object({
       title: text,
       expected: text.optional(),
       rules: z.array(idSchema).optional(),
+      fallbackKeys: z.array(text).min(1).optional(),
+      locales: z.array(locale).min(1).optional(),
       manual: z.boolean().optional(),
       real: z.boolean().optional(),
     }),
@@ -37,6 +40,8 @@ export function ruleErrors(doc: Criteria, required = false) {
     errors.push('业务规则编号重复')
   const covered = new Set<string>()
   for (const c of doc.cases) {
+    if (c.fallbackKeys && !c.locales)
+      errors.push(c.id + ' 缺少回退验收语言 locales')
     if (doc.rules && !c.rules?.length) errors.push(c.id + ' 缺少关联规则')
     for (const id of c.rules ?? []) {
       if (!rules.some((r) => r.id === id))
@@ -158,20 +163,24 @@ export function delivery(
   status: string,
   tracking: Trace,
   findings: { level: string }[],
+  localeStatus?: string,
 ) {
   if (status === 'stale') return 'STALE'
   if (
+    localeStatus === 'blocked' ||
     ['blocked', 'fail'].includes(status) ||
     findings.some((x) => x.level === 'BLOCKER') ||
     tracking?.rows.some((r) => r.status === 'fail' || r.status === 'blocked')
   )
     return 'BLOCKED'
   if (
+    localeStatus === 'incomplete' ||
     status !== 'pass' ||
     tracking?.rows.some((r) => !r.implemented || !r.verified)
   )
     return 'INCOMPLETE'
-  return findings.some((x) => x.level === 'WARNING')
+  return localeStatus === 'warning' ||
+    findings.some((x) => x.level === 'WARNING')
     ? 'READY_WITH_WARNINGS'
     : 'READY'
 }

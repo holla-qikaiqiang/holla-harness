@@ -101,9 +101,19 @@ function confirmDemo(sections) {
     throw Error('模拟确认失败')
   return check.revision
 }
+function recordReview(review) {
+  execFileSync(
+    process.execPath,
+    [cli, 'quality', 'record', personal ? '--local' : '--shared'],
+    {
+      cwd,
+      input: JSON.stringify(review),
+    },
+  )
+}
 if (room) {
   const { demoRoom } = await import('./room-demo.mjs')
-  await demoRoom({ cwd, folder, sources, run, confirmDemo })
+  await demoRoom({ cwd, folder, sources, run, confirmDemo, recordReview })
 } else {
   cpSync(join(src, 'requirements'), sources, {
     recursive: true,
@@ -184,7 +194,7 @@ if (room) {
       'GET 与 PATCH /api/profile，字段 name 和 bio。',
       '保存中禁止重复操作，刷新后重新读取。',
       '失败保留输入，允许重试。',
-      '使用项目 Vue 3 和原生表单。',
+      '使用 Vue 3 和原生表单，默认中文，切换英文后保留草稿与错误状态。',
       '只影响资料页，真实接口仍待联调。',
       questions.map((q) => q.id + ' ' + q.answer).join('，'),
       '补齐表单、状态控制和请求，按 Mock 验证。',
@@ -212,15 +222,28 @@ if (room) {
       scope: ['演示用模拟自审 · 昵称校验、提交入口、失败重试'],
       improvements: ['保留单页表单，保存状态统一派生按钮、提示和错误样式'],
       findings: [],
-    }
-    execFileSync(
-      process.execPath,
-      [cli, 'quality', 'record', personal ? '--local' : '--shared'],
-      {
-        cwd,
-        input: JSON.stringify(review),
+      i18n: {
+        method: 'messages[locale]',
+        defaultLocale: 'zh',
+        reused: [],
+        added: [
+          'language',
+          'account',
+          'heading',
+          'loading',
+          'reload',
+          'name',
+          'bio',
+          'hint',
+          'save',
+          'saving',
+          'success',
+          'error',
+        ],
+        pending: [],
       },
-    )
+    }
+    recordReview(review)
     console.log('模拟自审', run('quality').review.label)
     console.log('提测建议', run('finish').suggestion)
   }

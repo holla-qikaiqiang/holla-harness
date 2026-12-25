@@ -195,6 +195,9 @@ export function status(revisionForTask?: string) {
     task: t ?? null,
     spec,
     tracking,
+    i18n: stale
+      ? { status: 'stale', label: '已过期' }
+      : (last?.i18n ?? { status: 'untracked', label: '未统计' }),
     review: t && revision ? readReview(t, revision) : null,
     coverage: tracking?.coverage ?? null,
     deliveryStatus: stale

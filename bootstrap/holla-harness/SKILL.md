@@ -3,7 +3,7 @@ name: holla-harness
 description: 在已有前端 Git 项目中，用户提出“帮我开发这个需求”、实现页面、还原 Figma、修复 Bug、重构组件、精简代码或继续开发时主动使用，即使没有提到 Harness 或尚未初始化。支持通过个人 MCP 阅读 Google Docs、Confluence 和 Figma，以及 Holla Harness 的安装、初始化、升级和卸载。
 ---
 
-用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.6.0/INSTALL.md 。
+用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.7.0/INSTALL.md 。
 
 ## 版本提示
 
@@ -29,6 +29,8 @@ description: 在已有前端 Git 项目中，用户提出“帮我开发这个�
 ## 开发与验收
 
 系分、编码、修复和重构前，读取目标项目的 context/conventions.md 和 `holla skill show coding`。先读一至两个相似实现，核实可复用能力。优先在原文件保留清晰的业务入口和状态更新，独立维护有收益时再拆。
+
+业务项目默认要求国际化。涉及界面、文案、语言资源或格式化时，主动加载 `holla skill show i18n`，按 root 读取 context/i18n.md。缺文件或未识别时继续查相邻实现。核对 Key 和维护流程，验收默认语言及代表性语言，交付待补清单。
 
 按 git 指南执行 start，使用返回的任务目录。没有业务编号时从需求提取英文短名。恢复当前任务沿用已有编号。不得擅自覆盖改动、创建外部 Issue 或使用离线基线。按需加载 requirement、figma、frontend、bugfix、review、mock 或 acceptance。缺少授权资料时按 documents 指南处理。
 

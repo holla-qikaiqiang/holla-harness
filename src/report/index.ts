@@ -1,3 +1,4 @@
+import { internationalization } from '../verification/i18n.js'
 import { attachReview } from '../traceability/history.js'
 import {
   quality,
@@ -13,6 +14,7 @@ import { current, output, snapshot, type Task } from '../task/index.js'
 import type { Check } from '../verification/index.js'
 
 type Result = {
+  i18n?: ReturnType<typeof internationalization>
   quality?: Quality
   snapshot: string
   verifiedDeliveryStatus?: string
@@ -60,22 +62,34 @@ export function render(data: Result, archive = false) {
   } else if (assessment && assessment.review.status !== 'unreviewed') {
     assessment = {
       ...assessment,
-      review: { status: 'stale', label: '已过期', findings: [] },
+      review: {
+        status: 'stale',
+        label: '已过期',
+        i18n: undefined,
+        findings: [],
+      },
     }
   }
+  const i18n =
+    stale && data.i18n && data.i18n.status !== 'untracked'
+      ? { status: 'stale', label: '已过期' }
+      : internationalization(data.checks, assessment?.review.i18n, stale)
   const verifiedDeliveryStatus = changed
     ? (data.verifiedDeliveryStatus ??
       data.deliveryStatus ??
       delivery(data.status, null, []))
-    : delivery(data.status, data.tracking ?? null, [
-        ...findings,
-        ...(assessment?.review.findings ?? []),
-      ])
+    : delivery(
+        data.status,
+        data.tracking ?? null,
+        [...findings, ...(assessment?.review.findings ?? [])],
+        i18n.status,
+      )
   const deliveryStatus = stale ? 'STALE' : verifiedDeliveryStatus
   // A previous branch retains its original evidence after a local rename.
   if (
     !archive &&
     (data.deliveryStatus !== deliveryStatus ||
+      data.i18n?.status !== i18n.status ||
       JSON.stringify(assessment?.review) !==
         JSON.stringify(data.quality?.review)) &&
     data.task.branch === current().branch
@@ -88,11 +102,19 @@ export function render(data: Result, archive = false) {
           data.mode,
           revision,
           deliveryStatus,
-          qualityBlockers(assessment),
+          i18n.status === 'incomplete'
+            ? [...qualityBlockers(assessment), 'quality/i18n']
+            : qualityBlockers(assessment),
         ) ?? data.loop
     }
     const json = JSON.stringify(
-      { ...data, quality: assessment, verifiedDeliveryStatus, deliveryStatus },
+      {
+        ...data,
+        quality: assessment,
+        i18n,
+        verifiedDeliveryStatus,
+        deliveryStatus,
+      },
       null,
       2,
     )
@@ -101,6 +123,7 @@ export function render(data: Result, archive = false) {
   }
   const summary = {
     quality: assessment,
+    i18n,
     stale,
     deliveryStatus,
     tracking: data.tracking ?? null,
@@ -125,6 +148,7 @@ export function render(data: Result, archive = false) {
       {
         ...data,
         quality: assessment,
+        i18n,
         deliveryStatus,
         findings,
         readiness:

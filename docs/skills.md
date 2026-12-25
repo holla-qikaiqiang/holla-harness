@@ -16,6 +16,10 @@
 
 初始化和同步会把检测到的 hooks、composables、utils 候选目录写入 context/conventions.md。仓库特有约定可写在托管区块外。同步保留这些约定。已有 lint 和类型检查按项目配置运行，复用和可读性由 Agent 结合上下文检查。
 
+## 国际化开发
+
+界面、文案、格式化和语言资源变更自动加载 [i18n 指南](../skills/i18n/SKILL.md)。也可以直接说“帮我核对当前需求的多语言适配和待补翻译”。只读检查不初始化项目。工具识别不完整时先追查业务调用。真实项目保留已有翻译框架、命名方式和语言包维护流程。通过 `holla skill show i18n` 查看[验收与记录方式](verification.md#国际化验收)。
+
 ## 编写验收用例
 
 新系分任务请先读[规则追踪与验证指南](verification.md)。完成开发后加载 verify-loop 与 release-check 指南。
