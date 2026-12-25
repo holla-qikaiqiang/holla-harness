@@ -127,11 +127,22 @@ test('user install, repeated install, add agents, remove only managed entries', 
     spec: { allowed: false },
   })
   expect(run('skill list', 0, true)).toEqual(
-    expect.arrayContaining(['documents', 'release-check', 'verify-loop']),
+    expect.arrayContaining([
+      'documents',
+      'release-check',
+      'verify-loop',
+      'simplify',
+    ]),
   )
   expect(run('skill show coding', 0, true)).toEqual(
     readFileSync('skills/coding/SKILL.md', 'utf8'),
   )
+  expect(run('skill show simplify', 0, true)).toContain('quality record')
+  for (const name of ['form', 'list', 'dialog', 'room', 'im', 'i18n']) {
+    expect(run('skill show coding --example ' + name, 0, true)).toEqual(
+      readFileSync('skills/coding/references/' + name + '.md', 'utf8'),
+    )
+  }
   expect(run('skill show spec', 0, true)).toEqual(
     readFileSync('skills/spec/SKILL.md', 'utf8'),
   )

@@ -4,6 +4,7 @@ import type { Task } from '../task/index.js'
 
 const round = z.object({
   at: z.string(),
+  snapshot: z.string().optional(),
   deliveryStatus: z.string(),
   repair: z.number().int().nonnegative(),
   problems: z.array(z.string()),
@@ -26,11 +27,38 @@ export function loopAdvice(runs: Run[]) {
     return 'no_progress'
   return 'review'
 }
+// Self-review completes the same run. It consumes no extra repair round.
+export function attachReview(
+  task: Task,
+  revision: string | null,
+  mode: string,
+  snapshot: string,
+  deliveryStatus: string,
+  blockers: string[],
+) {
+  const raw = read(local(path(task)))
+  if (!raw) return
+  const history = z.array(log).parse(JSON.parse(raw))
+  const runs = history.find(
+    (item) => item.mode === mode && item.revision === revision,
+  )?.runs
+  const last = runs?.at(-1)
+  if (!runs || !last || last.snapshot !== snapshot) return
+  last.deliveryStatus = deliveryStatus
+  last.problems = [
+    ...last.problems.filter((key) => !key.startsWith('quality/')),
+    ...blockers,
+  ]
+  save(path(task), JSON.stringify(history, null, 2))
+  return { runs: runs.slice(-12), action: loopAdvice(runs) }
+}
+
 export function verificationHistory(
   t: Task,
   revision: string | null,
   mode: string,
   repair: boolean,
+  snapshot: string,
 ) {
   const raw = read(local(path(t)))
   const all = raw ? z.array(log).parse(JSON.parse(raw)) : []
@@ -41,17 +69,21 @@ export function verificationHistory(
   }
   const runs = session.runs
   const action = loopAdvice(runs)
-  if (repair && action !== 'review')
+  const last = runs.at(-1)
+  const changedAfterSuccess = action === 'done' && last?.snapshot !== snapshot
+  if (repair && (last?.repair ?? 0) >= 3)
+    throw Error('已达到三轮修复上限 limit')
+  if (repair && action !== 'review' && !changedAfterSuccess)
     throw Error('当前不能再自动修复，请完整复查或人工处理。' + action)
   return (deliveryStatus: string, problems: string[]) => {
-    const last = runs.at(-1)
     const fixed = repair
       ? last!.problems.filter((key) => !problems.includes(key))
       : []
     runs.push({
       at: new Date().toISOString(),
       deliveryStatus,
-      repair: repair ? last!.repair + 1 : 0,
+      snapshot,
+      repair: (last?.repair ?? 0) + (repair ? 1 : 0),
       problems,
       fixed,
     })

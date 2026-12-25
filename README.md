@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.5.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.6.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
@@ -52,6 +52,8 @@ v1.5.0 起，单独的 `holla init` 默认个人模式。原先用裸命令生�
 `holla start LIVE-MASK-BAN` 默认生成 `feature/live-mask-ban`。已有分支保持原名，可按[迁移指南](docs/git-workflow.md#从旧长分支迁移)预览本地改名。
 
 ### 团队编码规范
+
+v1.6.0 在首次功能验证后加入[自审与精简](docs/verification.md#代码质量自审)。直接说“用 Harness 精简当前需求代码，保持功能行为不变”即可单独使用。只想看建议时说“只读 Review，不要修改”。`holla quality --json` 可只读查看任务变更、已有工程检查和自审状态。
 
 系分、实现和评审共用[前端编码规范](skills/coding/SKILL.md)。通过 `holla skill show coding` 可查看复用顺序、可选链和空值处理、可读性、Hook 与组合式函数的拆分示例。项目特有约定保留在 context/conventions.md 的托管区块外。
 

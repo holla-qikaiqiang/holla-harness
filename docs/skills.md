@@ -10,6 +10,10 @@
 
 系分、开发、修复和评审共用 [coding 指南](../skills/coding/SKILL.md)。通过 `holla skill show coding` 查看。Agent 根据当前应用的项目规则与工具配置执行，优先复用已有实现。系分写明复用路径和拆分依据，编码关注可读性、空值语义和副作用，评审按实际影响区分缺陷与建议。
 
+简单改动优先保留在原文件。表单、列表、弹窗、房间检测、IM 和国际化六组示例随包安装，执行 `holla skill show coding --example form`，也可将 form 换成 list、dialog、room、im、i18n。
+
+功能测试通过后仍需阅读 [review](../skills/review/SKILL.md) 和 [simplify](../skills/simplify/SKILL.md)。只读 Review 仅报告。精简限定在本次修改和直接相关逻辑，改动后复验。参阅[记录格式与状态](verification.md#代码质量自审)。
+
 初始化和同步会把检测到的 hooks、composables、utils 候选目录写入 context/conventions.md。仓库特有约定可写在托管区块外。同步保留这些约定。已有 lint 和类型检查按项目配置运行，复用和可读性由 Agent 结合上下文检查。
 
 ## 编写验收用例

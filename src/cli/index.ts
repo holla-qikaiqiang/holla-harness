@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs'
+import { quality, recordQuality, readReview } from '../quality/index.js'
 import { Command } from 'commander'
 import { parse, stringify } from 'yaml'
 import { init, prepareProject } from '../init/index.js'
@@ -10,6 +12,7 @@ import {
   outcomes,
   services,
 } from '../context/documents.js'
+import { git } from '../git/command.js'
 import { releaseCheck } from '../release-check/index.js'
 import { criteria, recordManual } from '../traceability/index.js'
 import { config, local, read } from '../config/index.js'
@@ -189,7 +192,41 @@ cli
   .action((opts) => print(renameBranch(opts.slug, opts.dryRun)))
 const skills = cli.command('skill')
 skills.command('list').action(() => print(list()))
-skills.command('show <name>').action((name) => print(show(name)))
+skills
+  .command('show <name>')
+  .option('--example <name>', '按场景读取 coding 示例')
+  .action((name, opts) => print(show(name, opts.example)))
+cli
+  .command('quality [operation]')
+  .description('只读变更分析，record 从标准输入记录当前快照自审摘要')
+  .action((operation) => {
+    const t = current()
+    const path = local(output(t.id) + '/result.json')
+    if (operation !== undefined) {
+      if (operation !== 'record' || process.stdin.isTTY)
+        throw Error('请通过标准输入向 quality record 传入 JSON')
+      const input = readFileSync(0, 'utf8')
+      const revision = snapshot()
+      recordQuality(t, revision, input)
+      const result = read(path) ? report() : null
+      return print({
+        review: readReview(t, revision),
+        deliveryStatus: result?.deliveryStatus ?? null,
+      })
+    }
+    const revision = snapshot()
+    const raw = read(path)
+    const last = raw ? JSON.parse(raw) : null
+    const checks = last?.snapshot === revision ? last.scripts : []
+    // The worktree can undo a staged edit. Keep index paths visible even for a zero net diff.
+    const staged = git('diff', '--cached', '--name-only', '-z', '--')
+      .split('\0')
+      .filter((file) => file && !file.startsWith('.harness/'))
+    print({
+      ...quality(t, revision, checks, status(revision).tracking),
+      staged,
+    })
+  })
 cli.command('release-check').action(() => {
   const result = releaseCheck()
   print(result)

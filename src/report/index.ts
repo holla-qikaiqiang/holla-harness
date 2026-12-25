@@ -1,3 +1,10 @@
+import { attachReview } from '../traceability/history.js'
+import {
+  quality,
+  qualityBlockers,
+  readReview,
+  type Quality,
+} from '../quality/index.js'
 import { delivery, evidenceChanged, type Trace } from '../traceability/index.js'
 import type { Finding } from '../release-check/index.js'
 import type { Targets } from '../git/environments.js'
@@ -6,6 +13,7 @@ import { current, output, snapshot, type Task } from '../task/index.js'
 import type { Check } from '../verification/index.js'
 
 type Result = {
+  quality?: Quality
   snapshot: string
   verifiedDeliveryStatus?: string
   deliveryStatus?: string
@@ -39,28 +47,60 @@ export function render(data: Result, archive = false) {
     label: labels[x.status],
   }))
   const image = data.checks.find((x) => x.image)?.image
-  const stale = data.snapshot !== snapshot() || evidenceChanged(data.task, data)
-  const verifiedDeliveryStatus =
-    data.verifiedDeliveryStatus ??
-    data.deliveryStatus ??
-    delivery(data.status, null, [])
+  const revision = snapshot()
+  const changed = data.snapshot !== revision
+  const stale = changed || evidenceChanged(data.task, data)
+  const findings = data.findings ?? []
+  // Never attach a new review to evidence from another code revision.
+  let assessment = data.quality
+  if (!changed) {
+    assessment = assessment
+      ? { ...assessment, review: readReview(data.task, revision) }
+      : quality(data.task, revision, data.scripts, data.tracking)
+  } else if (assessment && assessment.review.status !== 'unreviewed') {
+    assessment = {
+      ...assessment,
+      review: { status: 'stale', label: '已过期', findings: [] },
+    }
+  }
+  const verifiedDeliveryStatus = changed
+    ? (data.verifiedDeliveryStatus ??
+      data.deliveryStatus ??
+      delivery(data.status, null, []))
+    : delivery(data.status, data.tracking ?? null, [
+        ...findings,
+        ...(assessment?.review.findings ?? []),
+      ])
   const deliveryStatus = stale ? 'STALE' : verifiedDeliveryStatus
   // A previous branch retains its original evidence after a local rename.
   if (
     !archive &&
-    data.deliveryStatus !== deliveryStatus &&
+    (data.deliveryStatus !== deliveryStatus ||
+      JSON.stringify(assessment?.review) !==
+        JSON.stringify(data.quality?.review)) &&
     data.task.branch === current().branch
-  )
-    save(
-      out + '/result.json',
-      JSON.stringify(
-        { ...data, verifiedDeliveryStatus, deliveryStatus },
-        null,
-        2,
-      ),
+  ) {
+    if (!stale && assessment && data.loop) {
+      data.loop =
+        attachReview(
+          data.task,
+          data.spec?.revision ?? null,
+          data.mode,
+          revision,
+          deliveryStatus,
+          qualityBlockers(assessment),
+        ) ?? data.loop
+    }
+    const json = JSON.stringify(
+      { ...data, quality: assessment, verifiedDeliveryStatus, deliveryStatus },
+      null,
+      2,
     )
-  const findings = data.findings ?? []
+    save(out + '/result.json', json)
+    save(out + '/' + data.mode + '/result.json', json)
+  }
   const summary = {
+    quality: assessment,
     stale,
     deliveryStatus,
     tracking: data.tracking ?? null,
@@ -84,6 +124,7 @@ export function render(data: Result, archive = false) {
       'report/index.html',
       {
         ...data,
+        quality: assessment,
         deliveryStatus,
         findings,
         readiness:

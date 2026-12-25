@@ -86,8 +86,15 @@ export default {
     await name.fill('小岛')
     await button.click()
     await p.page.getByText('保存失败，请重试').waitFor()
+    const status = p.page.getByRole('status')
+    assert(await status.evaluate((el) => el.classList.contains('error')))
     assert.equal(await name.inputValue(), '小岛')
+    assert(await button.isEnabled())
     await save()
+    assert.equal(
+      await status.evaluate((el) => el.classList.contains('error')),
+      false,
+    )
     assert.equal(count(), 2)
   },
 }

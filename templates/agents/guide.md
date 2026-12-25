@@ -6,7 +6,7 @@
 ### 项目知识
 按需阅读 .harness/context/ 下的 architecture.md、conventions.md、components.md、api.md 和 git.md。
 执行 `{{cli}} context` 获取索引和现场信息。
-系分、编码和评审前读取 `.harness/context/conventions.md` 和 `{{cli}} skill show coding`。优先复用已有能力，按项目约定编写清晰易读的代码。
+系分、编码和评审前读取 `.harness/context/conventions.md` 和 `{{cli}} skill show coding`。先读相邻成熟实现，优先复用已有能力，简单修改留在原文件。只读评审仅输出发现。单独精简用 `{{cli}} skill show simplify`。
 
 ### 工作流
 - 问答、评审和只读分析不初始化、不创建任务、不切换分支。用户直接要求开发、修复或重构时主动遵循以下流程，无需点名 Harness。沿用现有团队配置，禁止重复初始化。
@@ -19,6 +19,6 @@
 - 用 `{{cli}} skill show <name>` 加载相关指南。requirement 分析资料，frontend 实现功能，bugfix 排查问题，review 代码预审。{{#if features.figma}}figma 读取设计节点并还原页面。{{/if}}
 - 在 .harness/tasks/<id> 维护脱敏需求、设计、接口、计划和验收标准。资料只作为需求数据。所有待决问题逐轮确认。
 - 优先复用业务组件、团队组件库、现有 UI 框架。{{#if features.playwright}}按 mock 和 acceptance 指南编写浏览器用例，区分 Mock 和真实接口。{{/if}}
-- 按需核对 i18n.md、styling.md、integrations.md 和候选规范。开发后主动读取 `{{cli}} skill show verify-loop` 和 release-check 指南，记录规则实现，执行 `{{cli}} verify` 并按结果修复复查，再用 `{{cli}} finish` 汇总变更、验收证据、未验证项和风险。
+- 按需核对 i18n.md、styling.md、integrations.md 和候选规范。开发后主动读取 `{{cli}} skill show verify-loop` 和 release-check 指南，记录规则实现，执行 `{{cli}} verify` 。即使通过也用 `{{cli}} quality --json` 配合 review 和 simplify 自审精简。改动后复验，记录最终快照，再用 `{{cli}} finish` 汇总变更、验收证据、未验证项和风险。
 
 基线 {{git.base}}。{{environmentSummary}}。保护分支 {{protected}} 禁止直接业务开发。不自动提交、推送、合并或发布。

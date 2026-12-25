@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { parse } from 'yaml'
+import { quality, qualityBlockers } from '../quality/index.js'
 import { releaseCheck } from '../release-check/index.js'
 import { verificationHistory } from '../traceability/history.js'
 import {
@@ -60,7 +61,13 @@ export async function verify(opts: {
   trace(t, doc, spec.revision)
   const before = snapshot()
   const mode = opts.real ? 'real' : 'mock'
-  const record = verificationHistory(t, spec.revision, mode, !!opts.repair)
+  const record = verificationHistory(
+    t,
+    spec.revision,
+    mode,
+    !!opts.repair,
+    before,
+  )
   const scripts: Check[] = []
   const checks: Check[] = doc.cases.map((x) => ({
     ...x,
@@ -143,10 +150,12 @@ export async function verify(opts: {
         : 'pass'
   const tracking = trace(t, doc, spec.revision, checks)
   const { findings, snapshot: after } = releaseCheck()
+  const assessment = quality(t, after, scripts, tracking)
+  const risks = [...findings, ...assessment.review.findings]
   const deliveryStatus = delivery(
     before === after ? status : 'stale',
     tracking,
-    findings,
+    risks,
   )
   const problems = [
     ...checks.filter((x) => x.status !== 'pass').map((x) => x.id),
@@ -154,12 +163,14 @@ export async function verify(opts: {
     ...(tracking?.rows ?? [])
       .filter((r) => !r.implemented || !r.cases.length)
       .map((r) => 'rule/' + r.id),
+    ...qualityBlockers(assessment),
     ...findings
       .filter((x) => x.level === 'BLOCKER')
       .map((x) => 'file/' + x.file),
   ]
   const loop = record(deliveryStatus, problems)
   const data = {
+    quality: assessment,
     tracking,
     coverage: tracking?.coverage ?? null,
     deliveryStatus,

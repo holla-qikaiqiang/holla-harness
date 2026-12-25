@@ -12,6 +12,8 @@ description: 前端开发结束后主动核对规则、实现、测试和证据�
 ```
 
 4. 按 acceptance 指南检查可信脚本与断言，运行 `holla verify --json`。读 checks 明细所在的 result.json、tracking.rows、findings 和 loop。实现文件存在仅证明关联。用例需要验证真实可观察结果。按 release-check 指南核对变更。
-5. 首轮失败时，若 loop.action 为 review，对明确的类型、lint、已确认规则遗漏、国际化、复用或行为错误定位后安全修复。每次先跑受影响测试，再执行 `holla verify --repair --json` 完整复查，保持相同模式和服务选项。重复核对上述步骤。保留每轮问题和原因，恢复任务时读取 local/<任务号>/verification-history.json。
-6. 最多三轮修复。连续两轮无进展、limit、no_progress 或外部阻塞即停止修复。最后一次完整复查作为交付依据，不能重开循环绕过限制。涉及用户联调修改时保留原样并提醒。缺少人工或设备验证时保留缺口。禁止删除失败测试、放宽条件、跳过检查、修改阈值、硬编码结果或覆盖用户改动。需要变更验收标准时回到 spec 指南。
-7. 用 `holla finish --json` 汇总交付状态、覆盖率、修复与剩余风险，附报告路径。仅 READY 或 READY_WITH_WARNINGS 且业务复核无阻塞时建议提测。Mock 与真实联调分别说明。由开发者决定提交和发布。
+5. **即使首次验证全部通过，也必须执行一次代码质量自审。** 运行 `holla quality --json`，加载 `holla skill show review` 和 `holla skill show simplify`。检查正确性、可读性、可维护性和健壮性。loop.action 为 done 只表示验收已通过。只读评审只报告，不能修改或写记录。
+6. 检查历史剩余预算。对明确的类型、lint、已确认规则遗漏、国际化或行为缺陷安全修复，同时精简有实际收益的改动。只整理本次新增、修改的函数与直接相关逻辑。保留用户改动。无需调整就停止修改。业务歧义、规则或接口变化回到 spec。外部阻塞、缺少人工或设备验证时保留缺口。
+7. 每次改动更新 implementation.json，重跑受影响测试、按新快照补齐必要证据，执行同模式同服务选项的 `holla verify --repair --json` 完整复查，核对回归。READY 后修改也使用 --repair。精简与修复共用最多三轮。已用三轮、limit、no_progress、连续两轮无进展时停止修改，汇总剩余问题。恢复时读取 local/<任务号>/verification-history.json，禁止用普通 verify、切模式或重开循环绕过限制。禁止删除失败测试、放宽验收、跳过检查、修改业务阈值或硬编码结果。
+8. 复核最终 diff，按 simplify 的格式执行 `holla quality record --json`，记录实际范围、主动优化及未解决的问题。按 release-check 核对提醒，联调改动单列。无新改动时无需重跑有效验证。
+9. 用 `holla finish --json` 汇总交付状态、覆盖率、修复与剩余风险，附报告路径。仅 READY 或 READY_WITH_WARNINGS 且业务复核无阻塞时建议提测。Mock 与真实联调分别说明。由开发者决定提交和发布。

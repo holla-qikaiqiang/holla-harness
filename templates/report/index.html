@@ -42,6 +42,16 @@ progress{display:block;width:100%;accent-color:#3746ed;height:10px;margin-top:5p
 <small>{{#unless implemented}}实现关联不完整 {{/unless}}{{#each files}}<code>{{this}}</code> {{/each}}</small></div><span class="flag {{status}}">{{status}}</span></div>
 {{/each}}
 {{else}}未声明规则，覆盖率未统计。{{/if}}</section>
+<section><div class="row"><h2>代码质量检查</h2><strong>{{#if quality}}{{quality.review.label}}{{else}}未评审{{/if}}</strong></div>
+{{#if quality}}
+{{#with quality.totals}}<p>验收时变更 · 修改 {{modified}}　新增 {{added}}　删除 {{deleted}}　行数 +{{insertions}} / −{{deletions}}{{#if uncounted}}　{{uncounted}} 个文件行数未统计{{/if}}</p>{{/with}}
+{{#with quality.review}}
+{{#if scope}}<div>审查范围 · {{#each scope}}{{this}}　{{/each}}</div>
+<p>主动优化</p>{{#each improvements}}<div>· {{this}}</div>{{else}}无需调整{{/each}}
+<p>剩余问题与建议</p>{{#each findings}}<div class="check"><div><code>{{file}} · L{{line}}</code>　{{problem}}<small>影响 · {{impact}}　建议 · {{suggestion}}</small></div><span class="flag {{level}}">{{level}}</span></div>{{else}}无记录{{/each}}
+{{else}}<small>当前没有适用于本次验收的自审结论。文件数量与行数仅供定位。</small>{{/if}}
+{{/with}}
+{{/if}}</section>
 <section><h2>工程规范与提测提醒 · {{findings.length}}</h2>
 {{#each findings}}<div class="check"><div>{{category}}<small>{{file}}{{#if line}} · L{{line}}{{/if}}</small></div><span class="flag {{level}}">{{level}}</span></div>{{else}}未发现规则命中，业务语义仍需核对。{{/each}}</section>
 {{#if loop}}<details open><summary>验证与修复记录 · {{loop.action}}</summary>

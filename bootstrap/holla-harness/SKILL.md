@@ -1,9 +1,9 @@
 ---
 name: holla-harness
-description: 在已有前端 Git 项目中，用户提出“帮我开发这个需求”、实现页面、还原 Figma、修复 Bug、重构组件或继续开发时主动使用，即使没有提到 Harness 或尚未初始化。支持通过个人 MCP 阅读 Google Docs、Confluence 和 Figma，以及 Holla Harness 的安装、初始化、升级和卸载。
+description: 在已有前端 Git 项目中，用户提出“帮我开发这个需求”、实现页面、还原 Figma、修复 Bug、重构组件、精简代码或继续开发时主动使用，即使没有提到 Harness 或尚未初始化。支持通过个人 MCP 阅读 Google Docs、Confluence 和 Figma，以及 Holla Harness 的安装、初始化、升级和卸载。
 ---
 
-用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.5.0/INSTALL.md 。
+用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.6.0/INSTALL.md 。
 
 ## 版本提示
 
@@ -16,6 +16,7 @@ description: 在已有前端 Git 项目中，用户提出“帮我开发这个�
 ## 先区分用户意图
 
 - 只读文档、解释代码、评审、讨论架构或只出方案时，直接分析。不要运行 prepare、init、start，不切分支、不创建项目资料。只提供链接时按只读处理。
+- 只读评审加载 `holla skill show review`，仅输出发现。单独要求精简时读取 `holla skill show simplify`，在现有范围内整理和复验，保留用户调整。
 - 仅要求初始化时，默认预览 `holla init --local --dry-run --json`，再执行 `holla init --local --yes --json`。已有项目配置优先复用。仅明确要求团队共享或生成 AGENTS.md 时改用 --shared，先预览，保留原有项目规则。完成后停止。
 - 明确要求开发、修复或继续实现时，即使用户没有提及 Harness，也按下面顺序直接推进。尊重项目指引、用户指定的模式和禁用 Harness 的要求。
 
@@ -27,10 +28,10 @@ description: 在已有前端 Git 项目中，用户提出“帮我开发这个�
 
 ## 开发与验收
 
-系分、编码、修复和重构前，读取目标项目的 context/conventions.md 和 `holla skill show coding`。先核实可复用能力，按项目约定落实可读性、空值处理和逻辑拆分规则。
+系分、编码、修复和重构前，读取目标项目的 context/conventions.md 和 `holla skill show coding`。先读一至两个相似实现，核实可复用能力。优先在原文件保留清晰的业务入口和状态更新，独立维护有收益时再拆。
 
 按 git 指南执行 start，使用返回的任务目录。没有业务编号时从需求提取英文短名。恢复当前任务沿用已有编号。不得擅自覆盖改动、创建外部 Issue 或使用离线基线。按需加载 requirement、figma、frontend、bugfix、review、mock 或 acceptance。缺少授权资料时按 documents 指南处理。
 
 新功能默认进入系分流程。其他带 PRD、技术文档或用户要求系分的开发任务在 start 时加 --spec。先加载 holla skill show spec，结合资料和代码逐轮澄清，展示最终系分并等用户明确确认该版本。确认前不修改业务或测试代码。恢复时看 status.spec，过期重新确认。按已批准的 spec.md 开发。
 
-仅执行可信的项目脚本与用例。先核实 context 中的候选规范，完成开发后主动加载 holla skill show verify-loop 和 holla skill show release-check，记录规则实现，验证、修复、复查后 finish，报告实际工作区、代码变更、截图、失败和剩余风险。Mock 与真实验证分开。不要自动提交、推送或发布。
+仅执行可信的项目脚本与用例。先核实 context 中的候选规范，完成开发后主动加载 holla skill show verify-loop 和 holla skill show release-check，记录规则实现，首次验证即使通过也要执行 holla quality --json，读取 review 和 simplify 指南主动自审、按需精简，改动后复验，记录最后快照，再 finish，报告实际工作区、代码变更、截图、失败和剩余风险。Mock 与真实验证分开。不要自动提交、推送或发布。

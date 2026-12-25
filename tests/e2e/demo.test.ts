@@ -7,6 +7,7 @@ test.runIf(process.env.HOLLA_E2E === '1')(
       encoding: 'utf8',
     })
     expect(output).toContain("checks: '8/8'")
+    expect(output).toContain('模拟自审 已评审')
     expect(output).toContain('模拟澄清 1 clarifying')
     expect(output).toContain('模拟澄清 2 clarifying')
     expect(output).toContain('pending_approval')
@@ -30,6 +31,7 @@ test.runIf(process.env.HOLLA_E2E === '1')(
     )
     const cwd = output.split('\n')[0]
     expect(output).toContain("checks: '8/8'")
+    expect(output).toContain('模拟自审 已评审')
     expect(output).toContain(home + '/.holla-harness/projects/')
     expect(existsSync(join(cwd, '.harness'))).toBe(false)
     expect(existsSync(join(cwd, 'AGENTS.md'))).toBe(false)

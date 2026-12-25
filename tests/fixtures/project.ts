@@ -18,9 +18,15 @@ export function project(base = 'stable') {
   }
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim()
-  function run(args: string, code = 0, overrides: NodeJS.ProcessEnv = {}) {
+  function run(
+    args: string,
+    code = 0,
+    overrides: NodeJS.ProcessEnv = {},
+    input?: string,
+  ) {
     const r = spawnSync(process.execPath, [cli, ...args.split(' '), '--json'], {
       cwd,
+      input,
       env: { ...env, ...overrides },
       encoding: 'utf8',
     })

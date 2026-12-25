@@ -1,48 +1,63 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-const name = ref(''),
-  bio = ref(''),
-  loading = ref(true),
-  saving = ref(false),
-  notice = ref(''),
-  failed = ref(false)
-const length = (s: string) => [...s].length
-const invalid = computed(
-  () => length(name.value.trim()) < 2 || length(name.value.trim()) > 20,
+import { computed, onMounted, ref } from 'vue'
+
+type SaveStatus = 'idle' | 'saving' | 'success' | 'error'
+const maxBioLength = 100
+const name = ref('')
+const bio = ref('')
+const loading = ref(true)
+const loadFailed = ref(false)
+const saveStatus = ref<SaveStatus>('idle')
+
+// 接口按 Unicode 码点计数，昵称首尾空白不计入长度。
+const normalizedName = computed(() => name.value.trim())
+const nameLength = computed(() => [...normalizedName.value].length)
+const bioLength = computed(() => [...bio.value].length)
+const invalidName = computed(() => nameLength.value < 2 || nameLength.value > 20)
+const isSaving = computed(() => saveStatus.value === 'saving')
+const canSubmit = computed(
+  () => !isSaving.value && !invalidName.value && bioLength.value <= maxBioLength,
 )
-async function load() {
+const notices: Record<SaveStatus, string> = {
+  idle: '',
+  saving: '',
+  success: '已保存',
+  error: '保存失败，请重试',
+}
+
+async function loadProfile() {
   loading.value = true
-  failed.value = false
+  loadFailed.value = false
   try {
     const response = await fetch('/api/profile')
-    if (!response.ok) throw Error()
-    const data = await response.json()
-    name.value = data.name ?? ''
-    bio.value = data.bio ?? ''
+    if (!response.ok) throw Error('无法读取资料')
+    const profile = await response.json()
+    if (typeof profile?.name !== 'string' || typeof (profile.bio ?? '') !== 'string')
+      throw Error('资料格式错误')
+    name.value = profile.name
+    bio.value = profile.bio ?? ''
   } catch {
-    failed.value = true
+    loadFailed.value = true
   } finally {
     loading.value = false
   }
 }
-onMounted(load)
-async function submit() {
-  if (saving.value || invalid.value || length(bio.value) > 100) return
-  saving.value = true
-  notice.value = ''
+onMounted(loadProfile)
+
+async function submitProfile() {
+  if (!canSubmit.value) return
+  saveStatus.value = 'saving'
   try {
     const response = await fetch('/api/profile', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: name.value.trim(), bio: bio.value }),
+      body: JSON.stringify({ name: normalizedName.value, bio: bio.value }),
     })
-    if (!response.ok) throw Error()
-    name.value = name.value.trim()
-    notice.value = '已保存'
+    if (!response.ok) throw Error('保存请求失败')
+    name.value = normalizedName.value
+    saveStatus.value = 'success'
   } catch {
-    notice.value = '保存失败，请重试'
-  } finally {
-    saving.value = false
+    saveStatus.value = 'error'
   }
 }
 </script>
@@ -55,22 +70,20 @@ async function submit() {
       <div class="avatar">林</div>
     </div>
     <p v-if="loading" role="status">正在加载…</p>
-    <button v-else-if="failed" @click="load">重新加载</button>
-    <form v-else @submit.prevent="submit" @input="notice = ''">
-      <label for="name">昵称</label
-      ><input id="name" v-model="name" :disabled="saving" />
-      <small :class="{ error: invalid }">请输入 2 至 20 个字符</small>
-      <label for="bio">个人简介</label
-      ><textarea id="bio" v-model="bio" :disabled="saving"></textarea>
-      <small class="counter" :class="{ error: length(bio) > 100 }"
-        >{{ length(bio) }} / 100</small
-      >
-      <button :disabled="invalid || saving || length(bio) > 100">
-        {{ saving ? '保存中…' : '保存修改' }}
+    <button v-else-if="loadFailed" @click="loadProfile">重新加载</button>
+    <form v-else @submit.prevent="submitProfile" @input="saveStatus = 'idle'">
+      <label for="name">昵称</label>
+      <input id="name" v-model="name" :disabled="isSaving" />
+      <small :class="{ error: invalidName }">请输入 2 至 20 个字符</small>
+      <label for="bio">个人简介</label>
+      <textarea id="bio" v-model="bio" :disabled="isSaving"></textarea>
+      <small class="counter" :class="{ error: bioLength > maxBioLength }">
+        {{ bioLength }} / {{ maxBioLength }}
+      </small>
+      <button :disabled="!canSubmit">
+        {{ isSaving ? '保存中…' : '保存修改' }}
       </button>
-      <p role="status" :class="{ error: notice.includes('失败') }">
-        {{ notice }}
-      </p>
+      <p role="status" :class="{ error: saveStatus === 'error' }">{{ notices[saveStatus] }}</p>
     </form>
   </main>
 </template>

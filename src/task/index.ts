@@ -1,3 +1,4 @@
+import { readReview } from '../quality/index.js'
 import { personal, scope } from '../config/scope.js'
 import { createHash } from 'node:crypto'
 import {
@@ -166,15 +167,16 @@ export function enableSpec() {
   return specStatus(t)
 }
 
-export function status() {
+export function status(revisionForTask?: string) {
   const c = config(),
     name = branch(),
     t = entries().find((x) => x.branch === name)
   const path = t ? output(t.id) + '/result.json' : ''
   const raw = path && read(local(path))
   const last = raw ? JSON.parse(raw) : null
+  const revision = t && (revisionForTask ?? snapshot())
   const stale =
-    last && t && (last.snapshot !== snapshot() || evidenceChanged(t, last))
+    last && t && (last.snapshot !== revision || evidenceChanged(t, last))
   const spec = t ? specStatus(t) : null
   let tracking = null
   if (t && spec) {
@@ -193,6 +195,7 @@ export function status() {
     task: t ?? null,
     spec,
     tracking,
+    review: t && revision ? readReview(t, revision) : null,
     coverage: tracking?.coverage ?? null,
     deliveryStatus: stale
       ? 'STALE'

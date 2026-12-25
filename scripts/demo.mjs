@@ -205,7 +205,23 @@ if (room) {
         rules: Object.fromEntries(rules.map((r) => [r.id, ['App.vue']])),
       }),
     )
-    console.log(run('verify'))
+    const verified = run('verify')
+    console.log(verified)
+    const review = {
+      snapshot: verified.quality.snapshot,
+      scope: ['演示用模拟自审 · 昵称校验、提交入口、失败重试'],
+      improvements: ['保留单页表单，保存状态统一派生按钮、提示和错误样式'],
+      findings: [],
+    }
+    execFileSync(
+      process.execPath,
+      [cli, 'quality', 'record', personal ? '--local' : '--shared'],
+      {
+        cwd,
+        input: JSON.stringify(review),
+      },
+    )
+    console.log('模拟自审', run('quality').review.label)
     console.log('提测建议', run('finish').suggestion)
   }
 }
