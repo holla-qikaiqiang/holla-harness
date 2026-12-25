@@ -15,6 +15,12 @@ test.each([
   ['confluence', '404', 'check_target'],
   ['confluence', 'network', 'check_network'],
   ['figma', 'unavailable', 'reload'],
+  ['zeplin', '401', 'check_account'],
+  ['zeplin', '403', 'request_access'],
+  ['zeplin', '404', 'check_target'],
+  ['zeplin', 'asset_unavailable', 'check_asset'],
+  ['zeplin', 'missing', 'connect'],
+  ['zeplin', 'partial', 'continue_reading'],
 ])('MCP diagnosis for %s %s is read-only', (source, result, action) => {
   const { run, git } = project()
   const original = git('branch', '--show-current')

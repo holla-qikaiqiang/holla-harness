@@ -134,11 +134,18 @@ test('user install, repeated install, add agents, remove only managed entries', 
       'simplify',
       'i18n',
       'responsive',
+      'design',
+      'zeplin',
+      'figma',
     ]),
   )
   expect(run('skill show coding', 0, true)).toEqual(
     readFileSync('skills/coding/SKILL.md', 'utf8'),
   )
+  for (const skill of ['design', 'zeplin', 'figma'])
+    expect(run('skill show ' + skill, 0, true)).toEqual(
+      readFileSync('skills/' + skill + '/SKILL.md', 'utf8'),
+    )
   expect(run('skill show responsive', 0, true)).toEqual(
     readFileSync('skills/responsive/SKILL.md', 'utf8'),
   )

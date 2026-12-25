@@ -15,7 +15,23 @@ test.runIf(process.env.HOLLA_E2E === '1')(
     expect(output).toContain("status: 'pass'")
     const report = join(output.split('\n')[0], '.harness/reports/PROFILE-001')
     const result = JSON.parse(readFileSync(join(report, 'result.json'), 'utf8'))
+    expect(output).toContain('模拟澄清 3 clarifying')
     expect(result.checks).toHaveLength(16)
+    const [phone, pc] = result.responsive.targets
+    expect(phone).toMatchObject({
+      provider: 'zeplin',
+      source: 'specs',
+      specs: '1/1',
+      status: 'warning',
+    })
+    expect(phone.reference).toBeUndefined()
+    expect(pc).toMatchObject({
+      provider: 'figma',
+      reference: 'mock/design/desktop.png',
+      specs: '1/1',
+      status: 'pass',
+    })
+    expect(existsSync(join(report, pc.reference))).toBe(true)
     expect(result.responsive.targets).toHaveLength(2)
     const html = readFileSync(join(report, 'index.html'), 'utf8')
     for (const target of result.responsive.targets) {

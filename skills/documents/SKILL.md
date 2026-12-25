@@ -1,6 +1,6 @@
 ---
 name: documents
-description: 在前端需求分析或只读问答中，按链接、ID 或标题用本人的 Google Workspace MCP 读取 Google Docs 正文、表格与评审评论，也支持 Confluence 和 Figma，处理首次连接、个人授权和访问失败。
+description: 在前端需求分析或只读问答中，按链接、ID 或标题用本人的 Google Workspace MCP 读取 Google Docs 正文、表格与评审评论，也支持 Confluence、Figma 和 Zeplin，处理首次连接、个人授权和访问失败。
 ---
 
 ## 读取前
@@ -47,13 +47,15 @@ description: 在前端需求分析或只读问答中，按链接、ID 或标题�
 ## 其他来源
 
 - **Confluence** 确认 mcp-atlassian 对应用户指定的实例。优先用 confluence_get_page，按工具定义传 page_id（页面 ID、完整页面地址或短链），或同时传 space_key 和 title。启用 include_metadata 和 convert_to_markdown，核对标题、正文与版本。仅在需要定位指定页面时用 confluence_search，多条候选先核对，搜索摘要不能代替正文。宏或表格缺失时用同一工具的只读原始格式核对。
+- **设计资料** 先读 `holla skill show design` 区分平台和目标。多平台分开检查连接，授权中断时保留其他已读信息。
+- **Zeplin** 见 `holla skill show zeplin`。app.zeplin.io/projects 请补具体链接。Screen 用 get_screen，组件用 get_component，zpl.io 短链由 MCP 解析。只读不调用资源下载工具。首次使用本人本机配置 ZEPLIN_ACCESS_TOKEN，401 核对凭据，403 申请项目或样式库权限，404 核对画面及链接。恢复后重试原目标。
 - **Figma** 通过当前用户的 Figma MCP 按文件和 node-id 读取指定节点、变量与截图。涉及还原时继续用 holla skill show figma。缺少节点权限时停止依赖它的设计结论。
 
 ## 按需连接与恢复
 
 只处理受影响的来源。先解释需要的权限，未经用户同意不安装服务、不改客户端配置。不要索取、查看或回显密码、Token、Cookie、OAuth 验证码、凭据文件或完整配置。不要让用户将它们发到聊天中。
 
-需要结构化排错时使用 `holla doctor --mcp confluence --result 403 --json`。来源选 google、confluence 或 figma。通用结果类别为 missing、unavailable、metadata、partial、401、403、404 或 network。Google 首次要求授权用 auth_required，用户确认授权用 auth_confirmed，重试仍需授权用 auth_retry_failed。禁止传入邮箱、链接、正文和原始报错。此命令只解释会话结果，不检查账号或发起登录。
+需要结构化排错时使用 `holla doctor --mcp confluence --result 403 --json`。来源选 google、confluence、figma 或 zeplin。Zeplin 另支持 asset_unavailable。通用结果类别为 missing、unavailable、metadata、partial、401、403、404 或 network。Google 首次要求授权用 auth_required，用户确认授权用 auth_confirmed，重试仍需授权用 auth_retry_failed。禁止传入邮箱、链接、正文和原始报错。此命令只解释会话结果，不检查账号或发起登录。
 
 - **缺少工具或只有搜索能力** 引导本人在当前 Agent 的连接器或 MCP 设置中启用支持正文读取的工具。Google 优先选择 Google Workspace MCP 或其他可读正文的 Google 连接，使用个人工作账号完成 OAuth 并授予所需最小读取权限。Figma 连接个人 Figma 账号。自托管 Confluence 见下文。
 - **已配置但会话不可用** 检查客户端是否启用该服务，重载或新开会话后再发现工具，避免重复安装。

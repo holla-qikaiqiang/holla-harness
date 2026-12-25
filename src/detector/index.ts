@@ -203,7 +203,7 @@ export function detect(
       stack,
       monorepo: !!root.workspaces || existsSync('pnpm-workspace.yaml'),
     },
-    features: { figma: true, playwright: true, claude: true },
+    features: { figma: true, zeplin: true, playwright: true, claude: true },
     git: {
       remote: 'origin',
       base,

@@ -121,10 +121,12 @@ if (room) {
   })
   const browser = await chromium.launch({ executablePath: chrome() })
   try {
-    const page = await browser.newPage({ viewport: cfg.verify.viewport })
-    await page.goto(pathToFileURL(join(sources, 'design.svg')).href)
+    const page = await browser.newPage({
+      viewport: cfg.verify.viewports.desktop,
+    })
+    await page.goto(pathToFileURL(join(sources, 'desktop.svg')).href)
     mkdirSync(join(sources, 'design'), { recursive: true })
-    await page.screenshot({ path: join(sources, 'design/mobile.png') })
+    await page.screenshot({ path: join(sources, 'design/desktop.png') })
   } finally {
     await browser.close()
   }
@@ -145,7 +147,7 @@ if (room) {
     )
     writeFileSync(
       join(folder, 'design.md'),
-      '移动端使用本地示范图，视口 390 × 844。PC 沿用页面风格推导左右布局，无独立设计稿。',
+      '离线模拟 v1。移动端 Zeplin 390×844 单列，封面高 124px，无整屏对照。PC Figma 1440×900 分栏，封面高 300px，列间距 56px。保存按钮高 52px，圆角 14px，背景 #126756。保存反馈见 Q3。',
     )
     writeFileSync(
       join(folder, 'plan.md'),
@@ -167,6 +169,10 @@ if (room) {
     for (const [question, answer] of [
       ['昵称上限取 16 还是 20？', '20'],
       ['20 的计数单位是什么？', 'Unicode 码点，忽略首尾空白'],
+      [
+        '移动端保存成功，Figma 标注要求弹窗，Zeplin 标注要求行内提示，采用哪种？',
+        '采用 Zeplin 行内提示，保留表单，不弹窗',
+      ],
     ]) {
       const round = questions.length + 1
       const item = { id: 'Q' + round, round, question, answer: null }
@@ -190,7 +196,7 @@ if (room) {
       '脱敏离线 PRD、技术方案及设计图 v1。',
       '实现编辑、保存、回显，不接入生产 API。',
       '在已有 Vue 单页中扩展表单。移动端纵向排列，PC 分栏，跨断点保留草稿。',
-      '加载个人资料，编辑后保存并展示结果。',
+      '加载个人资料，编辑后保存并展示行内提示。',
       'R1 昵称去空白后为 2 至 20 个 Unicode 码点，简介可空且不超过 100 个码点。',
       'GET 与 PATCH /api/profile，字段 name 和 bio。',
       '保存中禁止重复操作，刷新后重新读取。',

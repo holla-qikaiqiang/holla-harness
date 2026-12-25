@@ -1,22 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs'
-import {
-  defaultViewports,
-  local,
-  save,
-  type Config,
-  type Target,
-} from '../config/index.js'
+import { viewportFor, designCoverage, type references } from './design.js'
+import type { Config } from '../config/index.js'
 import type { Criteria } from '../traceability/index.js'
 import type { Check } from './index.js'
 import { internationalization } from './i18n.js'
 import type { Quality } from '../quality/index.js'
-
-function viewportFor(c: Config, target: Target) {
-  return (
-    c.verify.viewports?.[target] ??
-    (target === 'mobile' ? c.verify.viewport : defaultViewports.desktop)
-  )
-}
 
 export function expandCases(doc: Criteria, c: Config): Check[] {
   const detail = c.features.playwright
@@ -24,7 +11,8 @@ export function expandCases(doc: Criteria, c: Config): Check[] {
     : '浏览器验收未启用'
   const checks: Check[] = []
   for (const item of doc.cases) {
-    const base: Check = { ...item, status: 'skipped', detail }
+    const { design: _, ...fields } = item
+    const base: Check = { ...fields, status: 'skipped', detail }
     const targets = item.targets ?? doc.targets
     if (!targets) {
       checks.push(base)
@@ -55,43 +43,6 @@ export function countCases(items: Check[]) {
   return ids.size - failed.size + '/' + ids.size
 }
 
-export function references(
-  doc: Criteria,
-  id: string,
-  out: string,
-  mode: string,
-  c: Config,
-) {
-  return doc.targets?.map((target) => {
-    const options = doc.designs?.[target]
-    const source = local('.harness/local/' + id + '/design/' + target + '.png')
-    const reference = mode + '/design/' + target + '.png'
-    const base = {
-      target,
-      viewport: viewportFor(c, target),
-      caseId: options?.caseId,
-    }
-    if (existsSync(source) && (!options || options.source === 'reference')) {
-      save(out + '/' + reference, readFileSync(source))
-      return {
-        ...base,
-        reference,
-        source: 'reference',
-        design: '有参考图，视觉待核对',
-      }
-    }
-    return {
-      ...base,
-      reference: undefined,
-      source: options?.source ?? 'missing',
-      design:
-        options?.source === 'inferred'
-          ? '沿用项目规范推导，未验证设计还原'
-          : '缺少参考图，未验证设计还原',
-    }
-  })
-}
-
 type LocaleReview = Quality['review']['i18n']
 export function summarizeTargets(
   checks: Check[],
@@ -105,9 +56,11 @@ export function summarizeTargets(
   const targets = designs.map((design) => {
     const runs = checks.filter((x) => x.target === design.target)
     const primary = runs.filter((x) => !x.extraWidth)
+    const coverage = designCoverage(design, runs)
     const sample = design.caseId
       ? primary.find((x) => x.id === design.caseId)
-      : primary.find((x) => x.image)
+      : (primary.find((x) => x.image && !coverage.states.has(x.id)) ??
+        (design.reference ? undefined : primary.find((x) => x.image)))
     const scopedReview =
       review && 'pending' in review
         ? {
@@ -130,7 +83,7 @@ export function summarizeTargets(
     const missing =
       !sample?.image ||
       runs.some((x) => x.status === 'skipped') ||
-      (design.source === 'reference' && !design.reference)
+      coverage.gaps.length > 0
     const incomplete =
       missing || missingLanguage || language.status === 'incomplete'
     const status = stale
@@ -139,11 +92,13 @@ export function summarizeTargets(
         ? 'blocked'
         : incomplete
           ? 'incomplete'
-          : !design.reference || language.status === 'warning'
+          : coverage.warning || language.status === 'warning'
             ? 'warning'
             : 'pass'
     return {
       ...design,
+      specs: countCases(runs.filter((x) => x.kind === 'spec')),
+      designGaps: coverage.gaps,
       name: design.target === 'mobile' ? '移动端' : 'PC',
       status,
       checks: countCases(runs),
@@ -164,6 +119,10 @@ export function summarizeTargets(
           targets,
         }) => ({
           id,
+          design: coverage.states.get(id) ?? {
+            provider: (design.fallback ?? design).provider,
+            source: (design.fallback ?? design).source,
+          },
           kind: kind ?? 'functional',
           viewport,
           status,

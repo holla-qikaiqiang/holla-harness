@@ -75,6 +75,29 @@ cases:
 - 人工项设 manual 为 true，分别登记，例如 `holla evidence --case OPEN --target mobile --file phone.png --result pass` 和 `holla evidence --case OPEN --target desktop --file pc.png --result pass`。文件先放入 local/<任务号>/evidence/。PNG 会复制到本地报告。需要真实设备或接口的项目单独列项，必要时设 real 并用 --real 登记及验证。浏览器模拟无法验证真实键盘、Safari 或 RTC。
 - 在 responsive.targets 查看每端结果。报告按模式、端、用例及附加宽度存图。布局或交互显示 0/0 表示未单列该类用例。各端分别检查默认语言和代表性语言。所有目标和附加宽度通过才计为一条用例通过。缺必要截图或语言证据为 INCOMPLETE，任一端失败为 BLOCKED。缺稿或推导保留提醒，明确要求的参考图缺失为 INCOMPLETE。修改设计参考、配置或运行截图后，重新执行 report 或 finish 检查过期状态。
 
+## 设计验收
+
+按画面状态在 design.md 写明平台、脱敏标识、版本、单位换算及协议。来源以已确认决议为准。参考 [acceptance 示例](../skills/acceptance/SKILL.md)。例如移动端只有 Zeplin 规格，PC 有 Figma 参考，错误状态另有导出图。
+
+```yaml
+title: 资料表单
+targets: [mobile, desktop]
+designs:
+  mobile: {provider: zeplin, source: specs, caseId: OPEN}
+  desktop: {provider: figma, source: reference, caseId: OPEN}
+cases:
+  - {id: OPEN, title: 手机单列和 PC 分栏，按钮高 52px, kind: spec}
+  - id: ERROR
+    title: 失败保留输入
+    kind: interaction
+    design:
+      desktop: {provider: offline, source: reference}
+```
+
+主参考图放在 local/<任务号>/design/desktop.png，独立状态放在 design/desktop/ERROR.png。用例 design 可直接填单个来源，或按端覆盖。省略时继承。provider 可选，旧任务继续使用原始对照。source 为 missing 且指定平台时默认必要，明确非必要可填 required: false。必要资料缺失判 INCOMPLETE。inferred 保留推导提醒。
+
+specs 要求对应端有实际通过的 kind: spec 用例，指定 caseId 时检查该用例。状态独立声明 specs 时在该用例核实。失败判 BLOCKED，通过但没有整屏对照为 READY_WITH_WARNINGS。参考图只提供视觉核对依据。responsive.targets 的 specs 按用例编号计数，designGaps 列出证据缺口。Mock 和真实验收分开。无远程轮询，重新读取后更新已确认规格、用例或本地参考图，重跑报告核实过期状态。
+
 ## 开发后按证据复查
 
 1. 沿规则逐个定位实现，在 local/<任务号>/implementation.json 记录，revision 取 spec.revision，路径相对 Git 根目录。无对应实现写空数组。仅有关联记录不足以证明实现正确。此文件不影响系分确认，变更后验收需要重跑。

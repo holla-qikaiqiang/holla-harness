@@ -5,7 +5,7 @@ import { pkg } from '../config/index.js'
 export function documentChecks() {
   return {
     integrations:
-      '用 holla skill show documents 检查 Google Docs、Confluence 和 Figma。仅当前 Agent 通过本人 MCP 读取目标后才能确认访问权限。',
+      '用 holla skill show documents 检查 Google Docs、Confluence、Figma 和 Zeplin。仅当前 Agent 通过本人 MCP 读取目标后才能确认访问权限。',
     documents: {
       guideInstalled: existsSync(join(pkg, 'skills/documents/SKILL.md')),
       sessionAccess: 'unverified',
@@ -14,13 +14,15 @@ export function documentChecks() {
 }
 
 // Only accept categories reported by the Agent. Never ingest MCP payloads.
-export const services = ['google', 'confluence', 'figma'] as const
+export const services = ['google', 'confluence', 'figma', 'zeplin'] as const
 type Service = (typeof services)[number]
 const readers = {
   google:
     'Google Workspace MCP 的 get_doc_as_markdown，或其他能读取正文的 Docs / Drive MCP',
   confluence: 'mcp-atlassian 的 confluence_get_page',
   figma: '可读取指定节点的 Figma MCP',
+  zeplin:
+    'Zeplin MCP（@zeplin/mcp-server@1.0.6），由本人在本机配置 ZEPLIN_ACCESS_TOKEN',
 }
 const recovery = {
   missing: (s: Service) => ['connect', '引导本人连接 ' + readers[s]],
@@ -70,6 +72,42 @@ const googleAuth = {
   },
 }
 
+const zeplinRecovery = new Map([
+  [
+    '401',
+    [
+      'check_account',
+      '本人在本机核对 Zeplin Personal Access Token 有效期和环境变量，重载后重试原目标',
+    ],
+  ],
+  [
+    '403',
+    [
+      'request_access',
+      '向 Zeplin 项目管理员申请 Project 或 Styleguide 访问权限',
+    ],
+  ],
+  [
+    '404',
+    ['check_target', '核对 Zeplin Project、Screen、Component 链接和可见范围'],
+  ],
+  [
+    'partial',
+    [
+      'continue_reading',
+      '核对目标变体、图层及 Annotations，按需补读并记录缺失范围',
+    ],
+  ],
+  [
+    'metadata',
+    ['require_content', '需通过 get_screen 或 get_component 读取实际设计规格'],
+  ],
+  [
+    'asset_unavailable',
+    ['check_asset', '核实图层和导出格式，复用现有资源或向设计师申请导出'],
+  ],
+])
+
 export function diagnoseDocument(source: string, result: string) {
   if (
     source === 'google' &&
@@ -79,6 +117,15 @@ export function diagnoseDocument(source: string, result: string) {
       result === '401' ? 'auth_required' : (result as keyof typeof googleAuth)
     return { source, result, ...googleAuth[key], sessionAccess: 'unverified' }
   }
+  const zeplin = source === 'zeplin' && zeplinRecovery.get(result)
+  if (zeplin)
+    return {
+      source,
+      result,
+      action: zeplin[0],
+      guidance: zeplin[1],
+      sessionAccess: 'unverified',
+    }
   if (!services.some((x) => x === source) || !Object.hasOwn(recovery, result))
     throw Error('请指定支持的 MCP 来源和结果类别，详见 holla doctor --help')
   const [action, guidance] = recovery[result as keyof typeof recovery](
@@ -89,3 +136,40 @@ export function diagnoseDocument(source: string, result: string) {
 
 export const outcomes = Object.keys(recovery)
 export const googleOutcomes = Object.keys(googleAuth)
+
+// No network access, link persistence or account inference. The Agent owns MCP calls.
+export function designRoute(input: string, component = false) {
+  const invalid = new Error('请提供具体的 Figma 或 Zeplin 设计链接')
+  if (!URL.canParse(input) || /\s/.test(input)) throw invalid
+  const { protocol, hostname, username, password, port, pathname } = new URL(
+    input,
+  )
+  if (protocol !== 'https:' || username || password || port) throw invalid
+  if (
+    ['figma.com', 'www.figma.com'].includes(hostname) &&
+    /^\/(design|file)\/[^/]+/.test(pathname)
+  )
+    return { provider: 'figma', resource: 'file', action: 'read_node' }
+  const provider = 'zeplin'
+  if (hostname === 'zpl.io' && /^\/[^/]+\/?$/.test(pathname))
+    return {
+      provider,
+      resource: 'shortlink',
+      action: component ? 'get_component' : 'get_screen',
+      retryOn: 'type_mismatch_only',
+    }
+  if (hostname !== 'app.zeplin.io') throw invalid
+  if (/^\/project\/[^/]+\/screen\/[^/]+\/?$/.test(pathname))
+    return { provider, resource: 'screen', action: 'get_screen' }
+  if (
+    /^\/(?:project\/[^/]+\/styleguide|styleguide\/[^/]+)\/component\/[^/]+\/?$/.test(
+      pathname,
+    )
+  )
+    return { provider, resource: 'component', action: 'get_component' }
+  return {
+    provider,
+    action: 'request_link',
+    guidance: '请提供具体 Screen、Component 或 zpl.io 分享链接',
+  }
+}

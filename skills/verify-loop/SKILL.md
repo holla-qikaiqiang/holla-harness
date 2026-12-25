@@ -21,3 +21,5 @@ description: 前端开发结束后主动核对规则、实现、测试和证据�
 涉及界面、文案或格式化时，主动执行 `holla skill show i18n` 的多语言验证与记录流程。核实硬编码、裸 Key、回退和语言切换。完成后查看 finish 的 lastRun.i18n，报告待补翻译清单及未验证场景。
 
 涉及界面时分别核对 responsive.targets 的用例、语言、截图、设计来源和真机缺口。用例问题按端定位，修复后完整复验两端，计入同一轮预算。
+
+按 responsive.targets 的 designGaps、specs 和 cases 核实设计缺口。修复已确认的规格失败后完整复验。未决跨平台冲突回到系分，保留未验证的视觉范围。

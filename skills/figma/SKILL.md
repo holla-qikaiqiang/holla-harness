@@ -12,3 +12,5 @@ description: 根据 Figma 节点或导出参考图还原 UI，并提供相同视
 默认读 `holla skill show responsive`。先识别链接对应端，在同文件相关页面、Section 与相邻 Frame 查找另一端。依据功能名、页面状态、组件层级、标注和尺寸交叉匹配，禁止只凭宽度配对。分别读取布局、资源、字体、间距与交互说明。将双端差异写入 design.md 与系分。
 
 单端缺稿时沿用相邻双端实现并标明推导来源。两端规则冲突或无法确定的交互交给现有系分确认。无稿记录实际布局与未核实部分。按端保存已授权脱敏参考图到 root/local/<id>/design/mobile.png 和 desktop.png。用 designs 中的 caseId 对齐设计状态与实际截图，按项目视口核对换行、布局与偏差。旧单视口任务沿用 design.png 和 verify.viewport。截图本身不能证明像素一致。
+
+遵循 design 的统一流程。支持 figma.com/design/ 和 figma.com/file/。混合任务按端和状态标明 Figma 的适用范围。只读分析不落盘，不下载资源。

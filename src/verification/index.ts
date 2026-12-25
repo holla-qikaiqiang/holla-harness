@@ -15,7 +15,8 @@ import { specStatus } from '../spec/index.js'
 import { config, local, read, save } from '../config/index.js'
 import { current, dir, output, changeList, snapshot } from '../task/index.js'
 import { git } from '../git/command.js'
-import { expandCases, references, summarizeTargets } from './responsive.js'
+import { references, isPng } from './design.js'
+import { expandCases, summarizeTargets } from './responsive.js'
 import type { Target, Viewport } from '../config/index.js'
 import { createHash } from 'node:crypto'
 import { browser } from './browser.js'
@@ -96,14 +97,7 @@ export async function verify(opts: {
       const png = readFileSync(
         local('.harness/local/' + t.id + '/evidence/' + evidence.file),
       )
-      if (
-        png.length >= 45 &&
-        png.subarray(0, 16).toString('hex') ===
-          '89504e470d0a1a0a0000000d49484452' &&
-        png.readUInt32BE(16) > 0 &&
-        png.readUInt32BE(20) > 0 &&
-        png.toString('ascii', png.length - 8, png.length - 4) === 'IEND'
-      ) {
+      if (isPng(png)) {
         item.image = item.target + '/' + item.id + '.png'
         save(out + '/' + mode + '/' + item.image, png)
       }
@@ -204,6 +198,9 @@ export async function verify(opts: {
     ...(responsive?.targets ?? [])
       .filter((x) => x.missingScreenshot)
       .map((x) => 'screenshot/' + x.target),
+    ...(responsive?.targets ?? []).flatMap((t) =>
+      t.designGaps.map((gap) => 'design/' + t.target + '/' + gap),
+    ),
     ...scripts.filter((x) => x.status !== 'pass').map((x) => 'script/' + x.id),
     ...(tracking?.rows ?? [])
       .filter((r) => !r.implemented || !r.cases.length)

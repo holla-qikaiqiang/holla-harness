@@ -1,9 +1,9 @@
 ---
 name: holla-harness
-description: 在已有前端 Git 项目中，用户提出“帮我开发这个需求”、实现页面、还原 Figma、修复 Bug、重构组件、精简代码或继续开发时主动使用，即使没有提到 Harness 或尚未初始化。支持通过个人 MCP 阅读 Google Docs、Confluence 和 Figma，以及 Holla Harness 的安装、初始化、升级和卸载。
+description: 在已有前端 Git 项目中，用户提出“帮我开发这个需求”、实现页面、还原 Figma 或 Zeplin、修复 Bug、重构组件、精简代码或继续开发时主动使用，即使没有提到 Harness 或尚未初始化。支持通过个人 MCP 阅读 Google Docs、Confluence、Figma 和 Zeplin，以及 Holla Harness 的安装、初始化、升级和卸载。
 ---
 
-用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.8.0/INSTALL.md 。
+用 `~/.holla-harness/bin/holla` 执行下文的 holla 命令。不向业务项目安装依赖，不改变 shell 配置。只要求检查时运行 `holla doctor --user --json`。明确要求升级才执行 update，明确要求卸载全部用户级入口才执行 uninstall。缺少安装时阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.9.0/INSTALL.md 。
 
 ## 版本提示
 
@@ -11,7 +11,9 @@ description: 在已有前端 Git 项目中，用户提出“帮我开发这个�
 
 ## 文档链接、ID 与标题
 
-收到 Google Docs 的链接、ID 或标题，或 Confluence、Figma 资料时，先用 `~/.holla-harness/bin/holla skill show documents` 加载读取规则，适用于只读问答和开发任务。只使用当前用户的对应 MCP。Google Workspace MCP 优先发现 get_doc_as_markdown 并核对 schema，复用本人已授权的工作账号，读取对应标签页和评论。缺少连接或权限时引导本人处理。确认 Google 授权后原邮箱仅重试一次，仍需登录就停下核对邮箱。禁止改用浏览器、HTTP 或其他账号读取。只读时直接回复，不初始化项目、不创建任务、不切换分支。
+收到 Google Docs 的链接、ID 或标题，或 Confluence、Figma、Zeplin 或 zpl.io 资料时，先用 `~/.holla-harness/bin/holla skill show documents` 加载读取规则，适用于只读问答和开发任务。只使用当前用户的对应 MCP。Google Workspace MCP 优先发现 get_doc_as_markdown 并核对 schema，复用本人已授权的工作账号，读取对应标签页和评论。缺少连接或权限时引导本人处理。确认 Google 授权后原邮箱仅重试一次，仍需登录就停下核对邮箱。禁止改用浏览器、HTTP 或其他账号读取。只读时直接回复，不初始化项目、不创建任务、不切换分支。
+
+有设计资料时主动加载 `holla skill show design`，按链接分别加载 figma 或 zeplin。按端与页面状态整合，冲突进系分。Zeplin 项目首页请补具体画面、组件或短链。只读时不下载资源。按项目 features 开关启用各平台自动指引，不预装服务。
 
 ## 先区分用户意图
 
@@ -34,7 +36,7 @@ description: 在已有前端 Git 项目中，用户提出“帮我开发这个�
 
 业务项目默认要求国际化。涉及界面、文案、语言资源或格式化时，主动加载 `holla skill show i18n`，按 root 读取 context/i18n.md。缺文件或未识别时继续查相邻实现。核对 Key 和维护流程，验收默认语言及代表性语言，交付待补清单。
 
-按 git 指南执行 start，使用返回的任务目录。没有业务编号时从需求提取英文短名。恢复当前任务沿用已有编号。不得擅自覆盖改动、创建外部 Issue 或使用离线基线。按需加载 requirement、figma、frontend、bugfix、review、mock 或 acceptance。缺少授权资料时按 documents 指南处理。
+按 git 指南执行 start，使用返回的任务目录。没有业务编号时从需求提取英文短名。恢复当前任务沿用已有编号。不得擅自覆盖改动、创建外部 Issue 或使用离线基线。按需加载 requirement、design、figma、zeplin、frontend、bugfix、review、mock 或 acceptance。缺少授权资料时按 documents 指南处理。
 
 新功能默认进入系分流程。其他带 PRD、技术文档或用户要求系分的开发任务在 start 时加 --spec。先加载 holla skill show spec，结合资料和代码逐轮澄清，展示最终系分并等用户明确确认该版本。确认前不修改业务或测试代码。恢复时看 status.spec，过期重新确认。按已批准的 spec.md 开发。
 

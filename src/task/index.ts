@@ -27,6 +27,7 @@ import { parse } from 'yaml'
 import {
   delivery,
   criteria,
+  type Criteria,
   trace,
   mappingPath,
   evidenceChanged,
@@ -271,6 +272,35 @@ export function snapshot() {
     const file = '.harness/local/' + t.id + '/design/' + target + '.png'
     if (existsSync(local(file)))
       hash.update(file).update(readFileSync(local(file)))
+  }
+  // Approved tasks already include design.md in the spec revision. Avoid
+  // invalidating legacy personal snapshots that predate provider metadata.
+  if (personal && !spec.revision) {
+    const raw = read(local(dir(t.id) + '/acceptance.yaml'))
+    let doc: Criteria | undefined
+    try {
+      doc = criteria.safeParse(parse(raw)).data
+    } catch {
+      /* Draft YAML is already included in the snapshot. */
+    }
+    if (
+      doc &&
+      (doc.cases.some((c) => c.design || c.kind === 'spec') ||
+        Object.values(doc.designs ?? {}).some(
+          (d) => d?.provider || d?.source === 'specs',
+        ))
+    )
+      hash.update(read(local(dir(t.id) + '/design.md')))
+  }
+  const designRoot = '.harness/local/' + t.id + '/design/'
+  for (const device of ['mobile', 'desktop']) {
+    const directory = local(designRoot + device)
+    if (!existsSync(directory)) continue
+    for (const name of readdirSync(directory).sort()) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]*\.png$/.test(name)) continue
+      const file = designRoot + device + '/' + name
+      hash.update(file).update(readFileSync(local(file)))
+    }
   }
   return hash.digest('hex')
 }

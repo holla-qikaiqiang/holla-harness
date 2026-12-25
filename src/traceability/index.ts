@@ -25,17 +25,18 @@ const targets = z
   .min(1)
   .max(2)
   .refine((values) => new Set(values).size === values.length)
+const design = z.strictObject({
+  provider: z.enum(['figma', 'zeplin', 'offline']).optional(),
+  source: z.enum(['reference', 'specs', 'inferred', 'missing']),
+  required: z.boolean().optional(),
+})
+export type Design = z.infer<typeof design>
+
 export const criteria = z.object({
   title: text,
   targets: targets.optional(),
   designs: z
-    .partialRecord(
-      target,
-      z.strictObject({
-        source: z.enum(['reference', 'inferred', 'missing']),
-        caseId: idSchema.optional(),
-      }),
-    )
+    .partialRecord(target, design.extend({ caseId: idSchema.optional() }))
     .optional(),
   rules: z.array(rule).optional(),
   cases: z.array(
@@ -46,7 +47,15 @@ export const criteria = z.object({
       rules: z.array(idSchema).optional(),
       targets: targets.optional(),
       widths: z.array(z.int().positive().max(8192)).min(1).max(12).optional(),
-      kind: z.enum(['layout', 'interaction', 'functional']).optional(),
+      kind: z.enum(['layout', 'interaction', 'functional', 'spec']).optional(),
+      design: z
+        .union([
+          design,
+          z
+            .partialRecord(target, design)
+            .refine((x) => Object.keys(x).length > 0),
+        ])
+        .optional(),
       fallbackKeys: z.array(text).min(1).optional(),
       locales: z.array(locale).min(1).optional(),
       manual: z.boolean().optional(),
@@ -74,8 +83,8 @@ export function ruleErrors(
     )
     if (stage === 'spec' && !cases.length) errors.push(device + ' 缺少验收用例')
     const reference = doc.designs?.[device]?.caseId
-    if (reference && !cases.some((c) => c.id === reference))
-      errors.push(device + ' 的设计对照用例无效')
+    const selected = cases.find((c) => c.id === reference)
+    if (reference && !selected) errors.push(device + ' 的设计对照用例无效')
   }
   for (const key of Object.keys(doc.designs ?? {})) {
     if (!doc.targets?.includes(target.parse(key)))
@@ -84,6 +93,17 @@ export function ruleErrors(
   for (const c of doc.cases) {
     if (c.targets?.some((device) => !doc.targets?.includes(device)))
       errors.push(c.id + ' 验收端超出任务 targets')
+    if (c.design) {
+      const scope = c.targets ?? doc.targets
+      if (
+        !scope ||
+        (!('source' in c.design) &&
+          Object.keys(c.design).some(
+            (key) => !scope.includes(target.parse(key)),
+          ))
+      )
+        errors.push(c.id + ' 设计来源超出用例验收端')
+    }
     if (c.widths && (!doc.targets || c.manual))
       errors.push(c.id + ' 附加宽度仅适用于分端浏览器用例')
     if (c.fallbackKeys && !c.locales)

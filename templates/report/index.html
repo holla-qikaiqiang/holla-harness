@@ -58,15 +58,17 @@ progress{display:block;width:100%;accent-color:#3746ed;height:10px;margin-top:5p
 <div class="grid">
 {{#each responsive.targets}}
 <div><div class="row"><strong>{{name}} · {{viewport.width}} × {{viewport.height}}</strong><span class="flag {{status}}">{{checks}} · {{status}}</span></div>
-<p>布局 {{layout}}　交互 {{interaction}}</p>
+<p>规格验收 {{specs}}　布局 {{layout}}　交互 {{interaction}}</p>
+{{#each designGaps}}<p class="flag">{{this}}</p>{{/each}}
 <p>国际化 · {{i18n.label}} {{i18n.verifiedLocales}}</p>
-<div class="sub">{{design}}</div>
+<div class="sub">{{#if provider}}<b>{{provider}}</b> · {{/if}}{{design}}</div>
 <div class="shots">
 <div>设计参考{{#if reference}}<a href="{{reference}}"><img alt="{{name}}设计参考" src="{{reference}}"></a>{{else}}<div class="empty">无对应设计图</div>{{/if}}</div>
 <div>实现截图{{#if image}}<a href="{{image}}"><img alt="{{name}}实现截图" src="{{image}}"></a>{{else}}<div class="empty">暂无对应截图</div>{{/if}}</div>
 </div>
 {{#if missingScreenshot}}<p class="flag">缺少本端截图证据</p>{{/if}}
 {{#each cases}}<div class="check"><div><code>{{id}}</code> · {{#if shared}}共享{{else}}专属{{/if}} · {{kind}} {{#if extraWidth}}· {{extraWidth}}px{{/if}}
+<small>{{#if design.provider}}{{design.provider}} · {{/if}}{{design.source}} {{design.design}} {{#if design.reference}}<a href="{{design.reference}}">状态参考图 ↗</a>{{/if}}</small>
 <small>{{detail}} {{#if image}}<a href="{{image}}">截图 ↗</a>{{/if}}</small></div><span class="flag {{status}}">{{status}}</span></div>{{/each}}
 </div>
 {{/each}}

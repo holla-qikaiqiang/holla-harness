@@ -49,6 +49,7 @@ type Flags = {
   preproduction?: string
   claude?: boolean
   figma?: boolean
+  zeplin?: boolean
   playwright?: boolean
   acceptConflicts?: boolean
 }
@@ -125,8 +126,8 @@ export async function init(opts: Flags, sync = false, interactive = false) {
     if (ask) {
       prompt.log.info(stringify(detected))
       for (const key of personal
-        ? (['figma', 'playwright'] as const)
-        : (['figma', 'playwright', 'claude'] as const))
+        ? (['figma', 'zeplin', 'playwright'] as const)
+        : (['figma', 'zeplin', 'playwright', 'claude'] as const))
         c.features[key] = selected(
           await prompt.confirm({
             message: '启用 ' + key + '？',
@@ -173,7 +174,7 @@ export async function init(opts: Flags, sync = false, interactive = false) {
           }),
         )
     }
-    for (const k of ['claude', 'figma', 'playwright'] as const)
+    for (const k of ['claude', 'figma', 'zeplin', 'playwright'] as const)
       if (opts[k] === false) c.features[k] = false
     c.git.protectedBranches = []
     c.git.protectedBranches = protectedRefs(c)

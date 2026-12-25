@@ -4,7 +4,7 @@
 
 ## 直接让 Agent 安装
 
-> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.8.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
+> 阅读 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.9.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要修改业务仓库。
 
 [安装与升级](INSTALL.md) · [Agent 入口](bootstrap/holla-harness/SKILL.md)
 
@@ -22,7 +22,7 @@ npm run setup
 npm run demo
 ```
 
-打开最后打印的 index.html。示例在 .demo/ 下新建独立 Git 项目，运行 Vue 参考实现、Vite 构建和八条 Playwright Mock 用例。每条用例分别在手机和 PC 执行。手机参考图来自本地原创 SVG，PC 分栏按示例布局推导。运行 npm run practice 获得留空的页面、同一套资料和验收测试，使用自己的 AI 工具完成练习。两种模式都不会推送代码。
+打开最后打印的 index.html。示例在 .demo/ 下新建独立 Git 项目，运行 Vue 参考实现、Vite 构建和八条 Playwright Mock 用例。每条用例分别在手机和 PC 执行。移动端用模拟 Zeplin 规格检查计算样式，PC 端用原创 SVG 模拟 Figma 参考图。运行 npm run practice 获得留空的页面、同一套资料和验收测试，使用自己的 AI 工具完成练习。两种模式都不会推送代码。
 
 运行 `npm run demo:room`，查看时序、翻译回退和 PC 分栏缺陷导致的失败报告，以及恢复参考实现后的复查报告。
 
@@ -41,7 +41,7 @@ npm run demo
 
 > 开发 PROFILE-001 编辑个人资料。PRD、Confluence 技术文档和 Figma 见下方链接。按项目规则创建分支，优先用 Mock 验收，给我报告和待确认项。
 
-也可直接让 Agent 只读分析资料，无需建分支。v1.3.0 起，Agent 按[文档指南](skills/documents/SKILL.md)使用本人的 Google Docs / Drive、Confluence 或 Figma MCP。首次连接请按[个人授权说明](INSTALL.md#首次读取文档)操作。团队共享规则由负责人审阅 `holla sync --shared --dry-run` 后同步。
+也可直接让 Agent 只读分析资料，无需建分支。v1.3.0 起，Agent 按[文档指南](skills/documents/SKILL.md)使用本人的 Google Docs / Drive、Confluence、Figma 或 Zeplin MCP。首次连接请按[个人授权说明](INSTALL.md#首次读取文档)操作。团队共享规则由负责人审阅 `holla sync --shared --dry-run` 后同步。
 
 v1.5.0 起，单独的 `holla init` 默认个人模式。原先用裸命令生成团队文件的脚本请改为 `holla init --shared`。已有团队配置无需重新初始化。
 
@@ -52,6 +52,8 @@ v1.5.0 起，单独的 `holla init` 默认个人模式。原先用裸命令生�
 `holla start LIVE-MASK-BAN` 默认生成 `feature/live-mask-ban`。已有分支保持原名，可按[迁移指南](docs/git-workflow.md#从旧长分支迁移)预览本地改名。
 
 ### 团队编码规范
+
+v1.9.0 支持混合设计来源。例如移动端提供 Zeplin Screen 分享链接，PC 提供 Figma 节点链接。按端与状态核对规格、交互和视觉证据。查看[设计分析](skills/design/SKILL.md)、[Zeplin 个人授权](skills/zeplin/SKILL.md)及[设计验收](docs/verification.md#设计验收)。
 
 v1.8.0 的[双端适配指南](skills/responsive/SKILL.md)默认覆盖 PC 和手机。两端可以采用不同布局和交互，共享业务逻辑。报告分别列出两端截图、语言验证和未验证项。查看[双端验收示例](docs/verification.md#双端验收)。
 

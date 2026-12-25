@@ -7,6 +7,7 @@ import { init, prepareProject } from '../init/index.js'
 import { context, doctor } from '../context/index.js'
 import {
   diagnoseDocument,
+  designRoute,
   documentChecks,
   googleOutcomes,
   outcomes,
@@ -85,6 +86,7 @@ cli
   .option('--no-claude')
   .option('--no-playwright')
   .option('--no-figma')
+  .option('--no-zeplin')
   .option('--accept-conflicts')
   .action(async (opts) => {
     print(await init(opts, false, !!process.stdin.isTTY && !json))
@@ -101,6 +103,15 @@ cli
   .option('--dry-run')
   .option('--accept-conflicts')
   .action(async (opts) => print(await init(opts, true)))
+cli
+  .command('design')
+  .command('route')
+  .description('从标准输入识别一条设计链接，只返回平台和工具建议')
+  .option('--component', '短链指向组件')
+  .action((opts) => {
+    if (process.stdin.isTTY) throw Error('请从标准输入提供设计链接')
+    print(designRoute(readFileSync(0, 'utf8').trim(), opts.component))
+  })
 cli.command('context').action(() => print(context()))
 cli
   .command('install')
@@ -145,7 +156,8 @@ cli
     '仅传类别 ' +
       outcomes.join(' | ') +
       '。Google 另支持 ' +
-      googleOutcomes.join(' | '),
+      googleOutcomes.join(' | ') +
+      '。Zeplin 另支持 asset_unavailable',
   )
   .action(async (opts) => {
     if (opts.mcp !== undefined || opts.result !== undefined) {

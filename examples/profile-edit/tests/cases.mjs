@@ -37,6 +37,20 @@ async function open({ page, url, mode }, behavior = '') {
 export default {
   'AC-01': async (p) => {
     const { name, bio } = await open(p)
+    const cover = await p.page.locator('.cover').boundingBox()
+    const form = await p.page.locator('form').boundingBox()
+    const mobile = p.target === 'mobile'
+    assert.equal(cover.height, mobile ? 124 : 300)
+    assert(
+      mobile
+        ? form.y >= cover.y + cover.height
+        : Math.abs(form.x - cover.x - cover.width - 56) < 1,
+    )
+    const style = await p.page.locator('button').evaluate((el) => {
+      const css = getComputedStyle(el)
+      return [css.height, css.borderRadius, css.backgroundColor]
+    })
+    assert.deepEqual(style, ['52px', '14px', 'rgb(18, 103, 86)'])
     assert.equal(await name.inputValue(), '林夏')
     assert.equal(await bio.inputValue(), '周末去海边散步。')
     assert.equal(
@@ -72,6 +86,7 @@ export default {
     else await button.press('Enter')
     await p.page.getByText('已保存').waitFor()
     assert.equal(profile().name, '林小夏')
+    assert.equal(await p.page.getByRole('dialog').count(), 0)
   },
   'AC-03': async (p) => {
     const { bio, save, profile, button } = await open(p)

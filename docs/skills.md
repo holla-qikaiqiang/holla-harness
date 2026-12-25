@@ -1,8 +1,8 @@
 # 任务、资料与验收
 
-用 holla skill list 查看随包分发的指南。用 holla skill show requirement 读取单个指南。按需选择 git、frontend、figma、mock、acceptance、bugfix 或 review。用户无需在全局目录额外安装。
+用 holla skill list 查看随包分发的指南。用 holla skill show requirement 读取单个指南。按需选择 git、frontend、design、figma、zeplin、mock、acceptance、bugfix 或 review。用户无需在全局目录额外安装。
 
-收到链接、Google Docs ID 或标题先用 `holla skill show documents`。Google Workspace MCP 优先用 get_doc_as_markdown 读取目标标签页、表格与评论，按需追溯已解决讨论。只有标题时先用 search_drive_files 定位。也支持当前用户可读正文的 Docs 或 Drive MCP，Confluence 使用 mcp-atlassian，Figma 使用 Figma MCP。登录和授权在个人客户端完成。缺少权限时引导本人处理，Google 授权后用同一邮箱重试一次，仍需登录时先核对授权邮箱，禁止切换到浏览器或直连 HTTP 读取。用户主动提供的脱敏导出单列为离线来源。参见[连接步骤](../INSTALL.md#首次读取文档)。
+收到链接、Google Docs ID 或标题先用 `holla skill show documents`。Google Workspace MCP 优先用 get_doc_as_markdown 读取目标标签页、表格与评论，按需追溯已解决讨论。只有标题时先用 search_drive_files 定位。也支持当前用户可读正文的 Docs 或 Drive MCP，Confluence 使用 mcp-atlassian，Figma 和 Zeplin 分别使用对应 MCP。登录和授权在个人客户端完成。缺少权限时引导本人处理，Google 授权后用同一邮箱重试一次，仍需登录时先核对授权邮箱，禁止切换到浏览器或直连 HTTP 读取。用户主动提供的脱敏导出单列为离线来源。参见[连接步骤](../INSTALL.md#首次读取文档)。
 
 只读分析直接返回各来源的读取范围和缺失项。开发任务将脱敏摘要和核实结果写到 requirement.md。团队共享任务中的历史记录不能证明本次会话有权限。
 
@@ -19,6 +19,10 @@
 ## 国际化开发
 
 界面、文案、格式化和语言资源变更自动加载 [i18n 指南](../skills/i18n/SKILL.md)。也可以直接说“帮我核对当前需求的多语言适配和待补翻译”。只读检查不初始化项目。工具识别不完整时先追查业务调用。真实项目保留已有翻译框架、命名方式和语言包维护流程。通过 `holla skill show i18n` 查看[验收与记录方式](verification.md#国际化验收)。
+
+## 混合设计资料
+
+设计任务使用 `holla skill show design`。具体画面或组件链接分别走 figma、zeplin，短链由 Zeplin MCP 解析。仅给项目列表时请补具体链接。可用 `holla design route --json` 从标准输入离线识别单条链接，组件短链加 --component。不会请求网络、存储原链接或检查登录。按需加载 [Zeplin 配置说明](../skills/zeplin/SKILL.md)。初始化时 --no-figma 和 --no-zeplin 可独立关闭对应项目指引。
 
 ## 双端适配
 

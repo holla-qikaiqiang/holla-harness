@@ -86,6 +86,7 @@ export const schema = z.object({
   features: z.object({
     claude: z.boolean(),
     figma: z.boolean(),
+    zeplin: z.boolean().default(true),
     playwright: z.boolean(),
   }),
   git: z.object({

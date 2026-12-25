@@ -27,3 +27,25 @@ export default {
 业务展示按 `holla skill show i18n` 在用例中注明 locales 和适用的 fallbackKeys。实际验证默认及代表性语言，按风险覆盖长文案和 RTL，无法执行的必要语言用例保留未完成状态。
 
 新界面任务按 `holla skill show responsive` 声明 targets，按端分别运行和留图。同一编号可在 cases.mjs 读取 target 与 viewport。分端人工证据使用 --target mobile 或 --target desktop。
+
+## 设计规格和视觉证据
+
+按 design 的结论填写 designs，例如：
+
+```yaml
+targets: [mobile, desktop]
+designs:
+  mobile: {provider: zeplin, source: specs, caseId: OPEN}
+  desktop: {provider: figma, source: reference, caseId: OPEN}
+cases:
+  - {id: OPEN, kind: spec, title: 手机表单单列且桌面分栏，按钮高度为 52px}
+  - id: ERROR
+    title: 保存失败后保留草稿
+    kind: interaction
+    design:
+      desktop: {provider: offline, source: reference}
+```
+
+provider 可填 figma、zeplin、offline。design 可直接填单个来源或按用例范围分端覆盖，其他端继承。主参考图为 root/local/<任务号>/design/<端>.png，用例独立参考图为 design/<端>/<用例编号>.png。reference 缺图为未完成。inferred 注明已接受的推导依据。missing 表示缺资料，必要资料标 required: true，指定平台的 missing 默认必要。
+
+specs 仅有规格，必须以 kind: spec 在对应端核对计算样式、尺寸、间距、布局等，指定 caseId 时由该编号承担。用例级 specs 由该用例自己核对。交互另用 kind: interaction。仅通过规格仍提示未对照视觉。规格用例计数按原编号汇总，不等同于断言数量。核对报告的来源、designGaps、规格结果、实现截图及视觉对照范围。

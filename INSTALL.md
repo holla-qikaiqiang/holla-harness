@@ -1,8 +1,8 @@
-# Holla Harness v1.8.0 · 安装到 Agent
+# Holla Harness v1.9.0 · 安装到 Agent
 
 把这段话发给 Codex、Claude Code 或 Cursor。
 
-> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.8.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
+> 请读取 https://raw.githubusercontent.com/holla-qikaiqiang/holla-harness/v1.9.0/INSTALL.md ，给当前 Agent 安装用户级 Holla Harness 并验证。不要改动业务仓库，也不要初始化项目。
 
 ## 已安装用户
 
@@ -19,7 +19,7 @@
   set -eu
   work=$(mktemp -d)
   cd "$work"
-  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.8.0
+  base=https://github.com/holla-qikaiqiang/holla-harness/releases/download/v1.9.0
   curl -fsSLO "$base/holla-harness.tgz"
   curl -fsSLO "$base/SHA256SUMS"
   shasum -a 256 -c SHA256SUMS
@@ -40,6 +40,8 @@
 - Google Docs 优先连接 Google Workspace MCP，启用 get_doc_as_markdown。支持正文的 Docs 或 Drive MCP 也可使用。本人在客户端完成 Google OAuth，已有授权时直接提供文档链接、ID 或标题。若工具要求邮箱，使用实际授权的 Google 工作邮箱。授权后仍提示登录时先核对邮箱和本地回调，避免重复打开授权页。
 - Confluence 使用 mcp-atlassian。自托管 6.10.1 需要运维提供支持 Basic Auth 的个人 API 账号。执行 `~/.holla-harness/bin/holla skill show documents` 查看 Codex 配置示例，替换占位地址，由本人在本机填写权限为 600 的私有文件。请勿向 Agent 提供凭据。
 - Figma 使用本人的 Figma MCP。授权后请 Agent 重试原链接。若仍无访问权限，请向资源所有者申请。
+
+- Zeplin 按需连接 [官方 MCP](https://github.com/zeplin/mcp-server)。优先复用已有连接。本人在 Profile → Developer → Personal access tokens 生成个人凭据，仅在本机安全注入 ZEPLIN_ACCESS_TOKEN。用 `holla skill show zeplin` 查看 [Codex、Claude Code 与 Cursor 用户级配置](skills/zeplin/SKILL.md)。首次连接后重载客户端并使用原 Screen 或 Component 链接测试。不通过聊天发送 Token。
 
 每位同事单独授权。Harness 升级不修改已有 MCP 配置。`doctor --user` 中的 `documents.guideInstalled` 表示指南已安装，`sessionAccess: unverified` 表示需由当前会话实际读取来核实权限。
 

@@ -3,6 +3,10 @@ title: {{id}}
 {{#if responsive}}
 targets: [mobile, desktop]
 {{/if}}
+# 可选 designs 按端指定主对照。source 为 specs 时用 kind: spec 验证，reference 要求本地参考图。
+# designs:
+#   mobile: {provider: zeplin, source: specs, caseId: AC-01}
+#   desktop: {provider: figma, source: reference, caseId: AC-01}
 # 用例默认继承任务范围。单端交互可指定 targets: [mobile]，附加宽度可用 widths: [320]。
 {{#if tracking}}
 # 每条关键规则至少关联一个验收条件。title 写明预期，复杂场景另填 expected。

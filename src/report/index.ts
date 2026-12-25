@@ -1,8 +1,5 @@
-import {
-  references,
-  summarizeTargets,
-  countCases,
-} from '../verification/responsive.js'
+import { summarizeTargets, countCases } from '../verification/responsive.js'
+import type { references } from '../verification/design.js'
 import { attachReview } from '../traceability/history.js'
 import {
   quality,
